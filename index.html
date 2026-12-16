@@ -137,6 +137,11 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .fav.on{color:#f5a623}.fav.on svg{fill:currentColor}
 .card>.tags,.card>h3{padding-right:34px}
 .from{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 4px}
+.rd-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.rd-row .src{margin-top:0}
+.rd-btn{margin-left:auto;min-height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:none;color:var(--ink2);font-weight:600;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.rd-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4}
+.rd-more{width:100%;min-height:46px;border:0;background:none;color:var(--mute);font-weight:600;font-size:15px;cursor:pointer;margin-top:6px}
 </style>
 </head>
 <body>
@@ -194,7 +199,7 @@ async function load(){
   busy=false;
   if(!enc)return lock('Нет связи и нет сохранённых данных.',1);
   try{DATA=await decrypt(enc,pass)}catch(e){LS('radar-key',null);return lock('Пароль не подошёл.',1)}
-  DATA.offline=offline;render(!!r);
+  DATA.offline=offline;render(!!r);syncRead();
 }
 function body(t){
   const lines=String(t||'').split('\n');
@@ -203,6 +208,9 @@ function body(t){
 }
 const IMP=/влияет|главное|вывод|оценка|урок/i;
 let FAV={};try{FAV=JSON.parse(LS('radar-fav')||'{}')}catch(e){}
+let READ={};try{READ=JSON.parse(LS('radar-read')||'{}')}catch(e){}
+let showRead=false;
+const isRead=fk=>!!(READ[fk]&&!READ[fk].off);
 const fkey=(k,it)=>k+'|'+it.title;
 function item(it,k,showFrom){
   const fk=fkey(k||tab,it),on=!!FAV[fk];
@@ -218,7 +226,8 @@ function item(it,k,showFrom){
    +(it.text?'<p>'+body(it.text)+'</p>':'')
    +rest.map((b,j)=>blk(b,long&&j>0)).join('')+imp.map(b=>blk(b)).join('')
    +(long?'<button class="toggle" data-tg><span class="tg-more">Подробнее</span><span class="tg-less">Свернуть</span></button>':'')
-   +(/^https:\/\//.test(it.link||'')?'<div><a class="src" href="'+esc(it.link)+'" target="_blank" rel="noopener noreferrer">'+esc(it.src||'Источник')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a></div>':'')
+   +((/^https:\/\//.test(it.link||'')||(k||tab)==='news')?'<div class="rd-row">'+(/^https:\/\//.test(it.link||'')?'<a class="src" href="'+esc(it.link)+'" target="_blank" rel="noopener noreferrer">'+esc(it.src||'Источник')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a>':'')
+     +((k||tab)==='news'&&!showFrom?'<button class="rd-btn" data-read="'+esc(fk)+'">'+(isRead(fk)?'Вернуть':svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>')+'Прочитано')+'</button>':'')+'</div>':'')
    +'</article>';
 }
 function drawer(){
@@ -240,11 +249,14 @@ function render(keep){
   else{
     const kept=Object.entries(FAV).filter(([fk,f])=>f.sec===tab&&!sec.items.some(x=>fkey(tab,x)===fk)).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>({...f.it,group:'Сохранено вами'}));
     if(kept.length)sec={...sec,items:kept.concat(sec.items),groups:['Сохранено вами'].concat(sec.groups||[])};
+    var hidden=0;
+    if(tab==='news'&&!showRead){const all=sec.items;const vis=all.filter(x=>!isRead(fkey('news',x))||FAV[fkey('news',x)]);hidden=all.length-vis.length;sec={...sec,items:vis}}
     const order=(sec.groups||[]).concat(sec.items.map(i=>i.group||'')).filter((g,i,a)=>a.indexOf(g)===i&&sec.items.some(x=>(x.group||'')===g));
     const named=order.filter(Boolean);
     if(named.length>1)h+='<div class="chips">'+order.map((g,i)=>g?'<button class="chip" data-j="g'+i+'">'+esc(g)+'</button>':'').join('')+'</div>';
     h+='</section>';
     order.forEach((g,i)=>{const its=sec.items.filter(x=>(x.group||'')===g);h+=g?'<h2 id="g'+i+'">'+esc(g)+'<small>'+its.length+'</small></h2>':'<div style="height:24px"></div>';h+=its.map(x=>item(x,tab)).join('')});
+    if(tab==='news'&&(hidden||showRead))h+='<button class="rd-more" data-showread>'+(showRead?'Скрыть прочитанные':'Прочитано и скрыто: '+hidden+'. Показать')+'</button>';
     if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
   }
   h+='<div class="foot"></div></main>'+drawer();
@@ -264,6 +276,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#rl')){load();return}
   const j=e.target.closest('[data-j]');if(j){const el=$(j.dataset.j);if(el)el.scrollIntoView({behavior:'smooth'});return}
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
+  if(e.target.closest('[data-showread]')){showRead=!showRead;render(true);return}
+  const rd=e.target.closest('[data-read]');if(rd){const fk=rd.dataset.read;
+    if(isRead(fk))READ[fk]={...READ[fk],off:true,at:new Date().toISOString()};else{const it=((DATA.sections||{}).news||{items:[]}).items.find(x=>fkey('news',x)===fk);READ[fk]={at:new Date().toISOString(),title:it?it.title:fk.slice(5),meta:it?it.meta||'':''}}
+    LS('radar-read',JSON.stringify(READ));render(true);syncRead();return}
   const f=e.target.closest('[data-fav]');if(f){const fk=f.dataset.fav;
     if(FAV[fk])delete FAV[fk];else{const k=fk.split('|')[0],it=((DATA.sections||{})[k]||{items:[]}).items.find(x=>fkey(k,x)===fk);if(it)FAV[fk]={sec:k,it,at:new Date().toISOString()}}
     LS('radar-fav',JSON.stringify(FAV));render(true);return}
@@ -274,6 +290,35 @@ document.addEventListener('touchstart',e=>{sx=document.body.classList.contains('
 document.addEventListener('touchend',e=>{if(sx!==null&&sx-e.changedTouches[0].clientX>60)closeMenu();sx=null},{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&DATA)load()});
 new MutationObserver(()=>document.querySelectorAll("iframe[id^=nl-]").forEach(e=>e.remove())).observe(document.documentElement,{childList:true,subtree:true});
+const GHR='https://api.github.com/repos/yashin03/dela/contents/radar-read.enc.json';
+const toB64=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+async function encryptJ(obj,pass){
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:210000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt']);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(obj))));
+  return{v:1,it:210000,salt:toB64(salt),iv:toB64(iv),ct:toB64(ct)};
+}
+let rSyncing=false,rAgain=false;
+async function syncRead(){
+  const tok=LS('dela-gh'),pass=LS('radar-key');if(!tok||!pass)return;
+  if(rSyncing){rAgain=true;return}rSyncing=true;
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  try{for(let i=0;i<3;i++){
+    const r=await fetch(GHR+'?ref=sync&t='+Date.now(),{headers:H,cache:'no-store'});
+    let sha=null,remote={};
+    if(r.ok){const j=await r.json();sha=j.sha;remote=await decrypt(JSON.parse(atob(j.content.replace(/\s/g,''))),pass)}else if(r.status!==404)break;
+    const lim=new Date(Date.now()-30*864e5).toISOString();
+    for(const[k,v]of Object.entries(remote))if(v&&v.at&&(!READ[k]||READ[k].at<v.at))READ[k]=v;
+    for(const[k,v]of Object.entries(READ))if(!v.at||v.at<lim)delete READ[k];
+    const out=READ;if(JSON.stringify(remote)!==JSON.stringify(out))render(true);
+    LS('radar-read',JSON.stringify(READ));
+    if(JSON.stringify(out)===JSON.stringify(remote))break;
+    const w=await fetch(GHR,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Прочитано',branch:'sync',content:btoa(JSON.stringify(await encryptJ(out,pass))),...(sha?{sha}:{})})});
+    if(w.status===409||w.status===422)continue;break;
+  }}catch(e){}
+  rSyncing=false;if(rAgain){rAgain=false;syncRead()}
+}
 const VAPID='BNhaZkz9WsLlWK8IHnQISCxhYn47m2bdRArqho2ULoxqriYq7Xc7mIlguZ85oaAHbJ-9VRncXC4H1fhDg-HvMXc',APP='radar';
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 let swReg=null;
