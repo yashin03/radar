@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Радар</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Радар">
+<meta name="theme-color" content="#dfe9e3">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f2,#111513);--band:light-dark(#dfe9e3,#18221d);--card:light-dark(#fff,#1b2320);--ink:light-dark(#151a17,#e9efeb);--mute:light-dark(#5f6a64,#9fb0a7);--line:light-dark(#e1e7e3,#2a3631);--acc:light-dark(#1f6b4f,#6fcf9f);--accbg:light-dark(#e5f2ea,#1d3328);--warn:light-dark(#9a3412,#fdba74);--warnbg:light-dark(#fdeee4,#3a2417)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+header{background:var(--band);padding:calc(14px + env(safe-area-inset-top)) 16px 18px}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-weight:800;font-size:34px;line-height:1.05;margin:0}
+.sub{color:var(--mute);font-size:14px;margin-top:4px}
+.sum{font-size:17px;margin:12px 0 0;font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.stat{background:var(--card);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font-size:22px;font-weight:800;line-height:1.15}
+.stat span{font-size:13px;color:var(--mute);display:block}
+main{padding:0 16px}
+h2{font-size:19px;font-weight:800;margin:24px 0 10px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px}
+.card.warn{box-shadow:inset 0 0 0 2px var(--warn)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--accbg);color:var(--acc)}
+.tag.w{background:var(--warnbg);color:var(--warn)}
+.card h3{font-size:17px;font-weight:800;margin:0 0 4px;line-height:1.3}
+.meta{font-size:14px;color:var(--mute);margin-bottom:6px}
+.card p{margin:6px 0 0}
+.blk{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.blk b{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--acc);margin-bottom:2px}
+.blk.imp{background:var(--accbg);border:0;border-radius:10px;padding:10px 12px}
+.blk ul{margin:4px 0 0;padding-left:20px}
+a{color:var(--acc)}
+.src{font-size:13px;margin-top:8px;display:inline-block}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:5}
+nav button{border:0;background:none;color:var(--mute);font:600 12px Manrope,system-ui,sans-serif;padding:8px 2px;border-radius:10px;cursor:pointer}
+nav button i{display:block;font-style:normal;font-size:19px;line-height:1.1;font-weight:800}
+nav button.on{color:var(--acc);background:var(--accbg)}
+.lock{max-width:420px;margin:15vh auto 0;padding:24px;background:var(--card);border-radius:16px}
+.empty{color:var(--mute);padding:30px 0;text-align:center}
+iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important;visibility:hidden!important}
+.reload{border:0;background:var(--card);color:var(--ink);border-radius:20px;padding:6px 12px;font:600 13px Manrope,system-ui;cursor:pointer;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const TABS=[['shows','Шоу','Ш'],['cinema','Кино','К'],['news','Новости','Н'],['realty','Новостройки','Ж'],['startups','Стартапы','С']];
+const $=id=>document.getElementById(id);
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let DATA=null,tab=(location.hash.slice(1)||LS('radar-tab')||'news');
+if(!TABS.some(t=>t[0]===tab))tab='news';
+
+async function decrypt(enc,pass){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function lock(msg){
+  $('app').innerHTML='<div class="lock"><h1>Радар</h1><p class="sub">'+esc(msg||'Введите пароль один раз, телефон его запомнит.')+'</p>'
+   +'<input id="pw" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" style="width:100%;font:16px inherit;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);margin:8px 0">'
+   +'<button class="reload" id="go" style="background:var(--acc);color:#fff;padding:10px 18px;font-size:15px">Открыть</button></div>';
+  const go=()=>{const v=$('pw').value.trim();if(v){LS('radar-key',v);load()}};
+  $('go').onclick=go;$('pw').onkeydown=e=>{if(e.key==='Enter')go()};$('pw').focus();
+}
+async function load(){
+  const pass=LS('radar-key');
+  if(!pass)return lock();
+  let enc=null,offline=false;
+  try{const r=await fetch('data.enc.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;enc=await r.json();LS('radar-cache',JSON.stringify(enc))}
+  catch(e){const c=LS('radar-cache');if(c){enc=JSON.parse(c);offline=true}}
+  if(!enc)return lock('Нет связи и нет сохранённых данных.');
+  try{DATA=await decrypt(enc,pass)}catch(e){LS('radar-key',null);return lock('Пароль не подошёл.')}
+  DATA.offline=offline;render();
+}
+function item(it){
+  const tags=(it.tags||[]).map(t=>'<span class="tag'+(/^(!|риск|внимание)/i.test(t)?' w':'')+'">'+esc(t.replace(/^!/,''))+'</span>').join('');
+  const blocks=(it.blocks||[]).map(b=>{
+    const lines=String(b.t||'').split('\n');const list=lines.every(l=>l.startsWith('- '))&&lines.length>1;
+    const body=list?'<ul>'+lines.map(l=>'<li>'+esc(l.slice(2))+'</li>').join('')+'</ul>':esc(b.t).replace(/\n/g,'<br>');
+    return '<div class="blk'+(/влияет/i.test(b.h)?' imp':'')+'"><b>'+esc(b.h)+'</b>'+body+'</div>'}).join('');
+  return '<div class="card'+(it.warn?' warn':'')+'">'+(tags?'<div class="tags">'+tags+'</div>':'')+'<h3>'+esc(it.title)+'</h3>'
+   +(it.meta?'<div class="meta">'+esc(it.meta)+'</div>':'')+(it.text?'<p>'+esc(it.text).replace(/\n/g,'<br>')+'</p>':'')+blocks
+   +(it.link?'<a class="src" href="'+esc(it.link)+'" target="_blank" rel="noopener noreferrer">'+esc(it.src||'Источник')+'</a>':'')+'</div>';
+}
+function render(){
+  const sec=(DATA.sections||{})[tab];const name=TABS.find(t=>t[0]===tab)[1];
+  let h='<header><div class="wrap"><h1>'+esc(name)+'</h1><div class="sub">'+(sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети, показаны сохранённые данные':'')+'</div>';
+  if(sec&&sec.summary)h+='<p class="sum">'+esc(sec.summary)+'</p>';
+  if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
+  h+='<button class="reload" id="rl">Обновить</button></div></header><main><div class="wrap">';
+  if(!sec)h+='<div class="empty">Раздел появится после ближайшего обновления.</div>';
+  else{
+    const order=sec.groups||[...new Set(sec.items.map(i=>i.group||''))];
+    for(const g of order){const its=sec.items.filter(i=>(i.group||'')===g);if(!its.length)continue;if(g)h+='<h2>'+esc(g)+'</h2>';h+=its.map(item).join('')}
+    if(sec.note)h+='<p class="sub" style="margin:16px 0">'+esc(sec.note)+'</p>';
+  }
+  h+='</div></main><nav>'+TABS.map(t=>'<button data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'"><i>'+t[2]+'</i>'+t[1]+'</button>').join('')+'</nav>';
+  $('app').innerHTML=h;
+  $('rl').onclick=load;
+  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;LS('radar-tab',tab);history.replaceState(null,'','#'+tab);render();scrollTo(0,0)});
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&DATA)load()});
+new MutationObserver(()=>document.querySelectorAll("iframe[id^=nl-]").forEach(e=>e.remove())).observe(document.documentElement,{childList:true,subtree:true});
+load();
+</script>
+</body>
+</html>
