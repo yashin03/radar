@@ -157,7 +157,6 @@ const TABS=[
   ['fav','Избранное','Сохранённое вами'],
   ['news','Новости','Россия и мир, на что влияет'],
   ['shows','Шоу','Ваши шоу и новинки'],
-  ['cinema','Кино','Громкие сериалы и фильмы'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Ставка, инфляция, портфель'],
   ['growth','Рост','Урок дня и вакансии'],
@@ -169,6 +168,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const svg=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
 let DATA=null,busy=false,tab=(location.hash.slice(1)||LS('radar-tab')||'news');
+if(!TABS.some(t=>t[0]===tab))tab='news';
 if(!TABS.some(t=>t[0]===tab))tab='news';
 
 async function decrypt(enc,pass){
@@ -228,7 +228,7 @@ function drawer(){
    +pushHtml()+'<div class="dr-foot">Данные зашифрованы и обновляются каждый час.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные.':'')+'</div></nav>';
 }
 function render(keep){
-  const sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
+  let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
   h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети':'')+'</div>';
   if(sec&&sec.summary)h+='<p class="lead">'+esc(sec.summary)+'</p>';
@@ -238,6 +238,8 @@ function render(keep){
     h+='</section>'+(arr.length?arr.map(x=>item(x.it,x.k,true)).join(''):'<div class="empty">Пока пусто. Нажмите звёздочку на любой карточке: квартире, фильме, новости. Она сохранится здесь, даже когда пропадёт из ленты.</div>');
   }else if(!sec){h+='</section><div class="empty">Раздел появится после ближайшего обновления.</div>'}
   else{
+    const kept=Object.entries(FAV).filter(([fk,f])=>f.sec===tab&&!sec.items.some(x=>fkey(tab,x)===fk)).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>({...f.it,group:'Сохранено вами'}));
+    if(kept.length)sec={...sec,items:kept.concat(sec.items),groups:['Сохранено вами'].concat(sec.groups||[])};
     const order=(sec.groups||[]).concat(sec.items.map(i=>i.group||'')).filter((g,i,a)=>a.indexOf(g)===i&&sec.items.some(x=>(x.group||'')===g));
     const named=order.filter(Boolean);
     if(named.length>1)h+='<div class="chips">'+order.map((g,i)=>g?'<button class="chip" data-j="g'+i+'">'+esc(g)+'</button>':'').join('')+'</div>';
