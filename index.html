@@ -106,6 +106,7 @@ body.menu{overflow:hidden}
 .dr-name{display:block;font-weight:600;font-size:16.5px;line-height:1.3}
 .dr-sub{display:block;font-size:13px;color:var(--mute);line-height:1.3;margin-top:1px}
 .dr-n{font-size:13px;font-weight:600;color:var(--mute);background:var(--soft);border-radius:99px;padding:2px 9px}
+.dr-sec{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);padding:14px 12px 6px}
 .dr-foot{margin-top:auto;padding:18px 12px 0;font-size:13px;color:var(--mute);line-height:1.45}
 
 .lock{max-width:400px;margin:0 auto;padding:calc(16vh + env(safe-area-inset-top)) 22px 40px;text-align:center}
@@ -130,6 +131,12 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .pm-box p{color:var(--ink2);margin:0 0 12px}
 .pm-box textarea{width:100%;height:96px;font:13px ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none;word-break:break-all}
 .btn.ghost{background:var(--soft);color:var(--ink)}
+.card{position:relative}
+.fav{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;background:none;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--mute)}
+.fav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linejoin:round}
+.fav.on{color:#f5a623}.fav.on svg{fill:currentColor}
+.card>.tags,.card>h3{padding-right:34px}
+.from{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0 0 4px}
 </style>
 </head>
 <body>
@@ -143,9 +150,11 @@ const IC={
   realty:'<path d="M4 21V8l6-4v17M10 21V10l10 3v8M2 21h20M14 15h2M14 18h2"/>',
   startups:'<path d="M12 3c3 2 5 5 5 9l-2 4H9l-2-4c0-4 2-7 5-9z"/><circle cx="12" cy="10" r="1.6"/><path d="M9 16l-2 4M15 16l2 4"/>',
   growth:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  fav:'<path d="m12 3.5 2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/>',
   money:'<path d="M9 20V4h5.5a4 4 0 0 1 0 8H6.5M6.5 16H15"/>',
 };
 const TABS=[
+  ['fav','Избранное','Сохранённое вами'],
   ['news','Новости','Россия и мир, на что влияет'],
   ['shows','Шоу','Ваши шоу и новинки'],
   ['cinema','Кино','Громкие сериалы и фильмы'],
@@ -193,13 +202,18 @@ function body(t){
   return esc(t).replace(/\n/g,'<br>');
 }
 const IMP=/влияет|главное|вывод|оценка|урок/i;
-function item(it){
+let FAV={};try{FAV=JSON.parse(LS('radar-fav')||'{}')}catch(e){}
+const fkey=(k,it)=>k+'|'+it.title;
+function item(it,k,showFrom){
+  const fk=fkey(k||tab,it),on=!!FAV[fk];
   const tags=(it.tags||[]).map(t=>'<span class="tag'+(/^(!|риск|внимание)/i.test(t)?' w':'')+'">'+esc(t.replace(/^!/,''))+'</span>').join('');
   const bl=it.blocks||[];
   const imp=bl.filter(b=>IMP.test(b.h)),rest=bl.filter(b=>!IMP.test(b.h));
   const long=rest.length>2;
   const blk=(b,x)=>'<div class="blk'+(/влияет|главное|вывод|урок/i.test(b.h)?' imp':'')+(x?' xb':'')+'"><b>'+esc(b.h)+'</b><div>'+body(b.t)+'</div></div>';
-  return '<article class="card'+(it.warn?' warn':'')+(long?' long':'')+'">'+(tags?'<div class="tags">'+tags+'</div>':'')
+  return '<article class="card'+(it.warn?' warn':'')+(long?' long':'')+'">'
+   +'<button class="fav'+(on?' on':'')+'" data-fav="'+esc(fk)+'" aria-label="'+(on?'Убрать из избранного':'В избранное')+'">'+svg(IC.fav)+'</button>'
+   +(showFrom?'<div class="from">'+esc((TABS.find(t=>t[0]===k)||['',''])[1])+(it.group?' · '+esc(it.group):'')+'</div>':'')+(tags?'<div class="tags">'+tags+'</div>':'')
    +'<h3>'+esc(it.title)+'</h3>'+(it.meta?'<div class="meta">'+esc(it.meta)+'</div>':'')
    +(it.text?'<p>'+body(it.text)+'</p>':'')
    +rest.map((b,j)=>blk(b,long&&j>0)).join('')+imp.map(b=>blk(b)).join('')
@@ -210,22 +224,25 @@ function item(it){
 function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
-   +TABS.map(t=>{const s=S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'}).join('')
+   +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
    +pushHtml()+'<div class="dr-foot">Данные зашифрованы и обновляются каждый час.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные.':'')+'</div></nav>';
 }
 function render(keep){
   const sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
-  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети':'')+'</div>';
+  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети':'')+'</div>';
   if(sec&&sec.summary)h+='<p class="lead">'+esc(sec.summary)+'</p>';
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
-  if(!sec){h+='</section><div class="empty">Раздел появится после ближайшего обновления.</div>'}
+  if(tab==='fav'){
+    const S=DATA.sections||{},arr=Object.entries(FAV).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>{const cur=(S[f.sec]&&S[f.sec].items||[]).find(x=>fkey(f.sec,x)===fk);return{k:f.sec,it:cur||f.it}});
+    h+='</section>'+(arr.length?arr.map(x=>item(x.it,x.k,true)).join(''):'<div class="empty">Пока пусто. Нажмите звёздочку на любой карточке: квартире, фильме, новости. Она сохранится здесь, даже когда пропадёт из ленты.</div>');
+  }else if(!sec){h+='</section><div class="empty">Раздел появится после ближайшего обновления.</div>'}
   else{
     const order=(sec.groups||[]).concat(sec.items.map(i=>i.group||'')).filter((g,i,a)=>a.indexOf(g)===i&&sec.items.some(x=>(x.group||'')===g));
     const named=order.filter(Boolean);
     if(named.length>1)h+='<div class="chips">'+order.map((g,i)=>g?'<button class="chip" data-j="g'+i+'">'+esc(g)+'</button>':'').join('')+'</div>';
     h+='</section>';
-    order.forEach((g,i)=>{const its=sec.items.filter(x=>(x.group||'')===g);h+=g?'<h2 id="g'+i+'">'+esc(g)+'<small>'+its.length+'</small></h2>':'<div style="height:24px"></div>';h+=its.map(item).join('')});
+    order.forEach((g,i)=>{const its=sec.items.filter(x=>(x.group||'')===g);h+=g?'<h2 id="g'+i+'">'+esc(g)+'<small>'+its.length+'</small></h2>':'<div style="height:24px"></div>';h+=its.map(x=>item(x,tab)).join('')});
     if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
   }
   h+='<div class="foot"></div></main>'+drawer();
@@ -245,6 +262,9 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#rl')){load();return}
   const j=e.target.closest('[data-j]');if(j){const el=$(j.dataset.j);if(el)el.scrollIntoView({behavior:'smooth'});return}
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
+  const f=e.target.closest('[data-fav]');if(f){const fk=f.dataset.fav;
+    if(FAV[fk])delete FAV[fk];else{const k=fk.split('|')[0],it=((DATA.sections||{})[k]||{items:[]}).items.find(x=>fkey(k,x)===fk);if(it)FAV[fk]={sec:k,it,at:new Date().toISOString()}}
+    LS('radar-fav',JSON.stringify(FAV));render(true);return}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
 let sx=null;
