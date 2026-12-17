@@ -148,6 +148,7 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .trk-d.eq{color:var(--mute);background:rgba(127,127,127,.12)}
 .trk-s{font-size:14px;font-weight:600;margin-top:4px}
 .trk-l{font-size:12.5px;color:var(--mute);margin-top:2px}
+.trk-c{font-size:12.5px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,rgba(127,127,127,.25))}
 .trk svg{display:block;width:100%;height:64px;margin-top:8px;overflow:visible}
 .trk .ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute);margin-top:2px}
 .trk-n{font-size:13px;color:var(--mute);margin-top:14px}
@@ -236,7 +237,7 @@ const fdD=d=>new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',m
 function track(t){
   if(!t)return '';
   const pts=(t.pts||[]).filter(p=>p&&p.d&&+p.v>0).sort((a,b)=>a.d.localeCompare(b.d));
-  if(!pts.length)return '<div class="trk"><div class="trk-s">'+esc(t.sale||'')+'</div><div class="trk-l">'+esc(t.note||'застройщик ещё не опубликовал цены')+'</div></div>';
+  if(!pts.length)return '<div class="trk"><div class="trk-s">'+esc(t.sale||'')+'</div><div class="trk-l">'+esc(t.note||'застройщик ещё не опубликовал цены')+'</div>'+(t.cian?'<div class="trk-c">'+esc(t.cian)+'</div>':'')+'</div>';
   const L=pts[pts.length-1],F=pts[0];let P=null;for(let i=pts.length-2;i>=0;i--){if(pts[i].v!==L.v){P=pts[i];break}}if(!P&&pts.length>1)P=pts[pts.length-2];
   const pc=(a,b)=>(a/b-1)*100,ch=P?pc(L.v,P.v):0,cls=!P||Math.abs(ch)<0.5?'eq':ch<0?'dn':'up';
   const lab=!P?'первая точка':cls==='eq'?'без изменений':(ch<0?'↓ ':'↑ ')+Math.abs(ch).toFixed(1).replace('.',',')+'%';
@@ -250,7 +251,7 @@ function track(t){
       +'<div class="ax"><span>'+fdD(F.d)+' · '+fmtK(F.v).replace(' ₽/м²','')+'</span><span>'+fdD(L.d)+'</span></div>';
   }
   return '<div class="trk"><div class="trk-top"><span class="trk-v">'+fmtK(L.v)+'</span><span class="trk-d '+cls+'">'+lab+'</span></div>'
-    +(t.sale?'<div class="trk-s">'+esc(t.sale)+'</div>':'')+'<div class="trk-l">'+esc(t.lot||'')+(P?' · к '+fdD(P.d):'')+(P&&F!==P&&F.v!==L.v?' · с '+fdD(F.d)+': '+(pc(L.v,F.v)<0?'−':'+')+Math.abs(pc(L.v,F.v)).toFixed(1).replace('.',',')+'%':'')+(t.src?' · '+esc(t.src):'')+'</div>'+g+'</div>';
+    +(t.sale?'<div class="trk-s">'+esc(t.sale)+'</div>':'')+'<div class="trk-l">'+esc(t.lot||'')+(P?' · к '+fdD(P.d):'')+(P&&F!==P&&F.v!==L.v?' · с '+fdD(F.d)+': '+(pc(L.v,F.v)<0?'−':'+')+Math.abs(pc(L.v,F.v)).toFixed(1).replace('.',',')+'%':'')+(t.src?' · '+esc(t.src):'')+'</div>'+(t.cian?'<div class="trk-c">'+esc(t.cian)+'</div>':'')+g+'</div>';
 }
 function item(it,k,showFrom){
   const fk=fkey(k||tab,it),on=!!FAV[fk];
