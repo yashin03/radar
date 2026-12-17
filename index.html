@@ -169,7 +169,6 @@ const IC={
 const TABS=[
   ['fav','Избранное','Сохранённое вами'],
   ['news','Новости','Россия и мир, на что влияет'],
-  ['shows','Шоу','Ваши шоу и новинки'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Ставка, инфляция, портфель'],
   ['growth','Рост','Урок дня и вакансии'],
@@ -238,12 +237,12 @@ function item(it,k,showFrom){
      +((k||tab)==='news'&&!showFrom?'<button class="rd-btn" data-read="'+esc(fk)+'">'+(isRead(fk)?'Вернуть':svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>')+'Прочитано')+'</button>':'')+'</div>':'')
    +'</article>';
 }
-const EVERY={news:60,shows:60,realty:60,startups:60,money:1440,growth:1440};
+const EVERY={news:60,realty:60,startups:60,money:1440,growth:1440};
 function health(){
   const S=(DATA&&DATA.sections)||{},now=Date.now(),mskH=(new Date().getUTCHours()+3)%24;
   return TABS.filter(t=>t[0]!=='fav'&&S[t[0]]&&S[t[0]].updatedAt).map(t=>{
     const at=S[t[0]].updatedAt,age=(now-new Date(at))/6e4;let lim=EVERY[t[0]]*1.5+20;
-    if(['shows','realty','startups'].includes(t[0])&&mskH<8)lim=9*60;
+    if(['realty','startups'].includes(t[0])&&mskH<8)lim=9*60;
     return{name:t[1],at,age,ok:age<=lim};
   });
 }
@@ -260,7 +259,7 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+pushHtml()+'<div class="dr-foot">Время московское. Новости, шоу, новостройки и стартапы обновляются каждый час (ночью только новости), «Деньги» и «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные.':'')+'</div></nav>';
+   +healthFoot()+pushHtml()+'<div class="dr-foot">Время московское. Новости, новостройки и стартапы обновляются каждый час (ночью только новости), «Деньги» и «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные.':'')+'</div></nav>';
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
