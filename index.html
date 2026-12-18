@@ -137,6 +137,7 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .pm-box{background:var(--card);border-radius:22px;padding:22px 20px 18px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.2)}
 .pm-box h3{font:700 20px var(--disp);margin:0 0 8px}
 .pm-box p{color:var(--ink2);margin:0 0 12px}
+.pm-box input{width:100%;font:14px ui-monospace,Menlo,monospace;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin:0 0 10px}.pm-box ol{color:var(--ink2);margin:0 0 12px;padding-left:20px}.pm-box .err{color:#c0392b}.pm-box a.btn{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
 .pm-box textarea{width:100%;height:96px;font:13px ui-monospace,Menlo,monospace;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:none;word-break:break-all}
 .btn.ghost{background:var(--soft);color:var(--ink)}
 .trk{margin-top:14px;border:1px solid var(--line,rgba(0,0,0,.08));border-radius:16px;padding:12px 14px 10px}
@@ -293,7 +294,7 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+pushHtml()+'<div class="dr-foot">Время московское. Новости, новостройки и стартапы обновляются каждый час (ночью только новости), «Деньги» и «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные.':'')+'</div></nav>';
+   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Новости, новостройки и стартапы обновляются каждый час (ночью только новости), «Деньги» и «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные.':'')+'</div></nav>';
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
@@ -366,16 +367,17 @@ async function syncRead(){
   try{for(let i=0;i<3;i++){
     const r=await fetch(GHR+'?ref=sync&t='+Date.now(),{headers:H,cache:'no-store'});
     let sha=null,remote={};
-    if(r.ok){const j=await r.json();sha=j.sha;remote=await decrypt(JSON.parse(atob(j.content.replace(/\s/g,''))),pass)}else if(r.status!==404)break;
+    if(r.ok){const j=await r.json();sha=j.sha;remote=await decrypt(JSON.parse(atob(j.content.replace(/\s/g,''))),pass)}else if(r.status!==404){LS('radar-sync-st','err код '+r.status);break}
     const lim=new Date(Date.now()-30*864e5).toISOString();
     for(const[k,v]of Object.entries(remote))if(v&&v.at&&(!READ[k]||READ[k].at<v.at))READ[k]=v;
     for(const[k,v]of Object.entries(READ))if(!v.at||v.at<lim)delete READ[k];
     const out=READ;if(JSON.stringify(remote)!==JSON.stringify(out))render(true);
     LS('radar-read',JSON.stringify(READ));
-    if(JSON.stringify(out)===JSON.stringify(remote))break;
+    if(JSON.stringify(out)===JSON.stringify(remote)){LS('radar-sync-st','ok '+new Date().toISOString());break}
     const w=await fetch(GHR,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Прочитано',branch:'sync',content:btoa(JSON.stringify(await encryptJ(out,pass))),...(sha?{sha}:{})})});
-    if(w.status===409||w.status===422)continue;break;
-  }}catch(e){}
+    if(w.status===409||w.status===422)continue;
+    LS('radar-sync-st',w.ok?'ok '+new Date().toISOString():'err код '+w.status);break;
+  }}catch(e){LS('radar-sync-st','err '+(e.message||'нет сети'))}
   rSyncing=false;if(rAgain){rAgain=false;syncRead()}
 }
 const VAPID='BNhaZkz9WsLlWK8IHnQISCxhYn47m2bdRArqho2ULoxqriYq7Xc7mIlguZ85oaAHbJ-9VRncXC4H1fhDg-HvMXc',APP='radar';
@@ -419,6 +421,40 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-push]')){e.stopPropagation();enablePush();return}
   if(e.target.closest('[data-pmclose]')){const m=document.getElementById('pm');if(m)m.hidden=true;if(typeof closeMenu==='function')closeMenu();return}
   if(e.target.closest('[data-copy]')){const t=document.getElementById('pcode');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>{e.target.closest('[data-copy]').textContent='Скопировано'},()=>{document.execCommand('copy');e.target.closest('[data-copy]').textContent='Скопировано'})}
+},true);
+
+const TOKEN_URL='https://github.com/settings/personal-access-tokens/new?name=Radar+sync&expires_in=none&contents=write';
+const rhm=t=>{try{return new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+function rSyncHtml(){
+  const st=LS('radar-sync-st')||'',tok=LS('dela-gh');
+  const sub=!tok?'Сейчас «Прочитано» видно только на телефоне, Claude его не видит':st.startsWith('ok ')?'Передано в '+rhm(st.slice(3)):st.startsWith('err')?'Ошибка: '+st.slice(4):'Подключено';
+  return '<button class="dr-push'+(tok&&st.startsWith('ok ')?' on':'')+'" data-rsync><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg><span>'+(tok?'«Прочитано» передаётся Claude':'Передавать «Прочитано» Claude')+'<small>'+esc(sub)+'</small></span></button>';
+}
+function rSyncModal(msg,err){
+  const tok=LS('dela-gh');
+  modal('<h3>Передавать «Прочитано» Claude</h3><p>Тогда прочитанная новость исчезает и у меня: я больше не присылаю этот сюжет. Отметки шифруются паролем Радара.</p>'
+   +(tok?'<p>Ключ сохранён в этом приложении. Состояние: '+esc((LS('radar-sync-st')||'ещё не передавались').replace(/^ok (.+)$/,(m,t)=>'передано в '+rhm(t)).replace(/^err /,'ошибка: '))+'.</p><button class="btn ghost" data-rsynctest>Передать сейчас</button><button class="btn ghost" data-rsyncoff>Отключить</button>'
+   :'<p>Нужен ключ GitHub с доступом к репозиторию dela. Можно вставить тот же ключ, что в «Делах», или создать новый:</p><ol><li>Нажмите «Открыть GitHub».</li><li>В «Repository access» выберите «Only select repositories» и отметьте <b>dela</b>.</li><li>Нажмите «Generate token» и скопируйте ключ.</li><li>Вернитесь сюда и вставьте его.</li></ol>'
+   +'<a class="btn ghost" href="'+TOKEN_URL+'" target="_blank" rel="noopener">Открыть GitHub</a>'
+   +'<input id="rghk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" aria-label="Ключ GitHub"><button class="btn" data-rsyncsave>Сохранить ключ</button>')
+   +(msg?'<p class="'+(err?'err':'')+'" style="margin-top:12px">'+esc(msg)+'</p>':''));
+}
+async function rSyncSave(){
+  const t=String((document.getElementById('rghk')||{}).value||'').trim();
+  if(!/^(github_pat_|ghp_)\w{20,}$/.test(t))return rSyncModal('Это не похоже на ключ GitHub: он начинается с github_pat_.',1);
+  try{
+    const r=await fetch('https://api.github.com/repos/yashin03/dela',{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'},cache:'no-store'});
+    if(!r.ok)return rSyncModal('GitHub не принял ключ (код '+r.status+'). Проверьте, что выбран репозиторий dela.',1);
+    const j=await r.json();if(j.permissions&&!j.permissions.push)return rSyncModal('У ключа нет права записи. В «Repository permissions» поставьте Contents: Read and write.',1);
+  }catch(e){return rSyncModal('Нет сети, попробуйте ещё раз.',1)}
+  LS('dela-gh',t);await syncRead();
+  const st=LS('radar-sync-st')||'';rSyncModal(st.startsWith('ok')?'Готово, «Прочитано» передаётся.':'Ключ сохранён, но передать не вышло: '+st.slice(4),!st.startsWith('ok'));
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-rsync]')){e.stopPropagation();rSyncModal();return}
+  if(e.target.closest('[data-rsyncsave]')){e.stopPropagation();rSyncSave();return}
+  if(e.target.closest('[data-rsynctest]')){e.stopPropagation();syncRead().then(()=>rSyncModal());return}
+  if(e.target.closest('[data-rsyncoff]')){e.stopPropagation();LS('dela-gh',null);LS('radar-sync-st',null);rSyncModal('Отключено, ключ удалён из приложения.');return}
 },true);
 
 load();
