@@ -164,6 +164,20 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .rd-btn{margin-left:auto;min-height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:none;color:var(--ink2);font-weight:600;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .rd-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4}
 .rd-more{width:100%;min-height:46px;border:0;background:none;color:var(--mute);font-weight:600;font-size:15px;cursor:pointer;margin-top:6px}
+.jst{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.jst-l{font-size:14px;color:var(--mute);flex:1 1 100%}
+.jst-l b{color:var(--ink2);font-weight:600}
+.jbtn{min-height:40px;padding:0 16px;border-radius:99px;border:0;background:var(--acc);color:#fff;font-weight:600;font-size:14.5px;cursor:pointer}
+.jbtn.g{background:var(--soft);color:var(--ink2)}
+.jbtn.w{background:var(--warnsoft);color:var(--warn)}
+.jdue{margin-top:12px;background:var(--warnsoft);color:var(--warn);border-radius:14px;padding:10px 14px;font-size:14.5px;font-weight:600;line-height:1.4}
+.stat[data-j]{cursor:pointer}
+.stat.hot b{color:var(--warn)}
+.pm-box{max-height:calc(100vh - 40px);overflow-y:auto}
+.pm-box textarea.jtxt{font:15px/1.45 var(--font);height:150px;word-break:normal}
+.pm-opt{display:flex;flex-direction:column;gap:8px;margin:4px 0 12px}
+.pm-opt .jbtn{width:100%;text-align:left;padding:12px 16px}
+.pm-opt .jbtn.on{box-shadow:inset 0 0 0 2px var(--acc)}
 </style>
 </head>
 <body>
@@ -179,13 +193,15 @@ const IC={
   growth:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   fav:'<path d="m12 3.5 2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/>',
   money:'<path d="M9 20V4h5.5a4 4 0 0 1 0 8H6.5M6.5 16H15"/>',
+  jobs:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
 };
 const TABS=[
   ['fav','Избранное','Сохранённое вами'],
   ['news','Новости','Россия и мир, на что влияет'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Ставка, инфляция, портфель'],
-  ['growth','Рост','Урок дня и вакансии'],
+  ['growth','Рост','Урок дня и программа'],
+  ['jobs','Вакансии','Отклики, ответы, собеседования'],
   ['startups','Стартапы','Что взлетает и как повторить'],
 ];
 const $=id=>document.getElementById(id);
@@ -220,7 +236,7 @@ async function load(){
   busy=false;
   if(!enc)return lock('Нет связи и нет сохранённых данных.',1);
   try{DATA=await decrypt(enc,pass)}catch(e){LS('radar-key',null);return lock('Пароль не подошёл.',1)}
-  DATA.offline=offline;render(!!r);syncRead();
+  DATA.offline=offline;render(!!r);syncRead();syncJobs();
 }
 function body(t){
   const lines=String(t||'').split('\n');
@@ -272,7 +288,7 @@ function item(it,k,showFrom){
      +((k||tab)==='news'&&!showFrom?'<button class="rd-btn" data-read="'+esc(fk)+'">'+(isRead(fk)?'Вернуть':svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>')+'Прочитано')+'</button>':'')+'</div>':'')
    +'</article>';
 }
-const EVERY={news:60,realty:60,startups:60,money:1440,growth:1440};
+const EVERY={news:60,realty:60,startups:60,money:1440,growth:1440,jobs:10080};
 function health(){
   const S=(DATA&&DATA.sections)||{},now=Date.now(),mskH=(new Date().getUTCHours()+3)%24;
   return TABS.filter(t=>t[0]!=='fav'&&S[t[0]]&&S[t[0]].updatedAt).map(t=>{
@@ -302,7 +318,8 @@ function render(keep){
   h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети':'')+'</div>';
   if(sec&&sec.summary)h+='<p class="lead">'+esc(sec.summary)+'</p>';
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
-  if(tab==='fav'){
+  if(tab==='jobs'&&sec){h+=jobsView(sec)}
+  else if(tab==='fav'){
     const S=DATA.sections||{},arr=Object.entries(FAV).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>{const cur=(S[f.sec]&&S[f.sec].items||[]).find(x=>fkey(f.sec,x)===fk);return{k:f.sec,it:cur||f.it}});
     h+='</section>'+(arr.length?arr.map(x=>item(x.it,x.k,true)).join(''):'<div class="empty">Пока пусто. Нажмите звёздочку на любой карточке: квартире, фильме, новости. Она сохранится здесь, даже когда пропадёт из ленты.</div>');
   }else if(!sec){h+='</section><div class="empty">Раздел появится после ближайшего обновления.</div>'}
@@ -380,6 +397,75 @@ async function syncRead(){
   }}catch(e){LS('radar-sync-st','err '+(e.message||'нет сети'))}
   rSyncing=false;if(rAgain){rAgain=false;syncRead()}
 }
+
+// Вакансии (Егор 21.12): воронка и напоминания. Статусы хранятся на телефоне и передаются Claude тем же ключом, что «Прочитано».
+const JST=[['new','Новая'],['applied','Откликнулся'],['replied','Ответили'],['interview','Собеседование'],['offer','Оффер'],['no','Отказ'],['skip','Не интересно']];
+const JSTN=Object.fromEntries(JST),JNEXT={new:'applied',applied:'replied',replied:'interview',interview:'offer'};
+const JDUE={applied:[5,d=>'Прошло '+d+' дн. после отклика. Пора напомнить о себе.'],replied:[3,d=>'Ответили '+d+' дн. назад. Договоритесь о собеседовании.'],interview:[3,d=>'Собеседование было '+d+' дн. назад. Спросите итог.']};
+let JOBS={};try{JOBS=JSON.parse(LS('radar-jobs')||'{}')}catch(e){}
+let showArch=false;
+const jkey=it=>/^https:\/\//.test(it.link||'')?it.link.replace(/[?#].*$/,''):it.title;
+const jst=it=>(JOBS[jkey(it)]||{}).st||'new';
+const jdays=t=>Math.floor((Date.now()-new Date(t))/864e5);
+const jdate=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short'}).replace('.','');
+function jdue(it){const v=JOBS[jkey(it)];if(!v||!JDUE[v.st])return null;const since=[v.at,v.ping].filter(Boolean).sort().pop(),d=jdays(since);return d>=JDUE[v.st][0]?JDUE[v.st][1](d):null}
+function jcard(it){
+  const k=jkey(it),v=JOBS[k],st=jst(it),due=jdue(it),nx=JNEXT[st];
+  let h=item(it,'jobs');
+  const ago=v&&v.at?(jdays(v.at)?', '+jdays(v.at)+' дн. назад':', сегодня'):'';
+  const row=(due?'<div class="jdue">'+esc(due)+'</div>':'')+'<div class="jst"><div class="jst-l">Статус: <b>'+esc(JSTN[st])+'</b>'+(v&&v.at?' с '+jdate(v.at)+ago:'')+(v&&v.ping?' · напоминал '+jdate(v.ping):'')+'</div>'
+    +(due?'<button class="jbtn w" data-jmenu="'+esc(k)+'">Напомнить о себе</button>':'')
+    +(nx?'<button class="jbtn'+(due?' g':'')+'" data-jst="'+esc(k)+'" data-v="'+nx+'">'+esc(JSTN[nx])+'</button>':'')
+    +'<button class="jbtn g" data-jmenu="'+esc(k)+'">Ещё</button></div>';
+  return h.replace(/<\/article>$/,row+'</article>');
+}
+function jobsView(sec){
+  const its=sec.items||[],by=st=>its.filter(x=>jst(x)===st);
+  const due=its.filter(x=>jdue(x)),arch=its.filter(x=>['no','skip'].includes(jst(x)));
+  const tiles=[['new','Новые'],['applied','Откликнулся'],['replied','Ответили'],['interview','Собеседование']];
+  let h='<div class="stats">'+tiles.map(([st,l])=>'<div class="stat" data-j="j-'+st+'"><span>'+l+'</span><b>'+by(st).length+'</b></div>').join('')+'</div>';
+  if(due.length)h+='<div class="stats" style="grid-template-columns:1fr"><div class="stat hot" data-j="j-due"><span>Пора напомнить о себе</span><b>'+due.length+'</b></div></div>';
+  h+='</section>';
+  const G=[['due','Пора напомнить',due],['offer','Оффер',by('offer').filter(x=>!jdue(x))],['interview','Собеседование',by('interview').filter(x=>!jdue(x))],['replied','Ответили',by('replied').filter(x=>!jdue(x))],['applied','Откликнулся',by('applied').filter(x=>!jdue(x))],['new','Новые',by('new')]];
+  let any=false;
+  for(const[id,l,a]of G){if(!a.length)continue;any=true;h+='<h2 id="j-'+id+'">'+esc(l)+'<small>'+a.length+'</small></h2>'+a.map(jcard).join('')}
+  if(!any&&!arch.length)h+='<div class="empty">Вакансий пока нет. Они появятся после ближайшей подборки hh.</div>';
+  if(arch.length){h+='<button class="rd-more" data-jarch>'+(showArch?'Скрыть архив':'Отказ и неинтересные: '+arch.length+'. Показать')+'</button>';if(showArch)h+='<h2 id="j-arch">Архив<small>'+arch.length+'</small></h2>'+arch.map(jcard).join('')}
+  h+='<p class="note">Нажмите кнопку следующего шага, когда откликнулись или получили ответ. Если ответа нет 5 дней после отклика или 3 дня после ответа и собеседования, вакансия поднимется в «Пора напомнить», и придёт уведомление.</p>';
+  return h;
+}
+function jset(k,patch){const now=new Date().toISOString(),it=((DATA.sections||{}).jobs||{items:[]}).items.find(x=>jkey(x)===k);JOBS[k]={...(JOBS[k]||{}),...patch,title:it?it.title:k,u:now};LS('radar-jobs',JSON.stringify(JOBS));render(true);syncJobs()}
+function jfollow(it){const v=JOBS[jkey(it)]||{};const t=v.st==='interview'?'Здравствуйте! Благодарю за встречу'+(v.at?' '+jdate(v.at):'')+' по вакансии «'+it.title.split(' — ').slice(1).join(' — ')+'». Подскажите, пожалуйста, есть ли решение по моей кандидатуре и какие следующие шаги? С уважением, Егор Яшин':v.st==='replied'?'Здравствуйте! Спасибо за ответ по вакансии «'+it.title.split(' — ').slice(1).join(' — ')+'». Готов встретиться в удобное для вас время на этой неделе. Подскажите, когда вам удобно? С уважением, Егор Яшин':'Здравствуйте! '+(v.at?jdate(v.at)+' ':'')+'я откликнулся на вакансию «'+it.title.split(' — ').slice(1).join(' — ')+'». Хотел уточнить, рассматриваете ли вы мою кандидатуру. Буду рад рассказать подробнее о своём опыте в контроле качества и управлении жилыми объектами премиум-класса. С уважением, Егор Яшин';return t}
+function jmenu(k){
+  const it=((DATA.sections||{}).jobs||{items:[]}).items.find(x=>jkey(x)===k);if(!it)return;const st=jst(it);
+  modal('<h3>'+esc(it.title)+'</h3><p>Выберите статус.</p><div class="pm-opt">'+JST.map(([s,l])=>'<button class="jbtn g'+(s===st?' on':'')+'" data-jst="'+esc(k)+'" data-v="'+s+'">'+esc(l)+'</button>').join('')+'</div>'
+   +(['applied','replied','interview'].includes(st)?'<p>Текст, чтобы напомнить о себе:</p><textarea readonly id="pcode" class="jtxt">'+esc(jfollow(it))+'</textarea><button class="btn ghost" data-copy>Скопировать текст</button><button class="btn ghost" data-jping="'+esc(k)+'">Отметить: написал повторно</button>':''));
+}
+const GHJ='https://api.github.com/repos/yashin03/dela/contents/radar-jobs.enc.json';
+let jSyncing=false,jAgain=false;
+async function syncJobs(){
+  const tok=LS('dela-gh'),pass=LS('radar-key');if(!tok||!pass)return;
+  if(jSyncing){jAgain=true;return}jSyncing=true;
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  try{for(let i=0;i<3;i++){
+    const r=await fetch(GHJ+'?ref=sync&t='+Date.now(),{headers:H,cache:'no-store'});
+    let sha=null,remote={};
+    if(r.ok){const j=await r.json();sha=j.sha;remote=await decrypt(JSON.parse(atob(j.content.replace(/\s/g,''))),pass)}else if(r.status!==404)break;
+    const before=JSON.stringify(JOBS);
+    for(const[k,v]of Object.entries(remote))if(v&&v.u&&(!JOBS[k]||(JOBS[k].u||'')<v.u))JOBS[k]=v;
+    LS('radar-jobs',JSON.stringify(JOBS));if(JSON.stringify(JOBS)!==before&&tab==='jobs')render(true);
+    if(JSON.stringify(JOBS)===JSON.stringify(remote))break;
+    const w=await fetch(GHJ,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Вакансии',branch:'sync',content:btoa(JSON.stringify(await encryptJ(JOBS,pass))),...(sha?{sha}:{})})});
+    if(w.status===409||w.status===422)continue;break;
+  }}catch(e){}
+  jSyncing=false;if(jAgain){jAgain=false;syncJobs()}
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-jst]');if(a){e.stopPropagation();const pm=document.getElementById('pm');if(pm)pm.hidden=true;const s=a.dataset.v;jset(a.dataset.jst,{st:s,at:new Date().toISOString(),ping:null});return}
+  const p=e.target.closest('[data-jping]');if(p){e.stopPropagation();const pm=document.getElementById('pm');if(pm)pm.hidden=true;jset(p.dataset.jping,{ping:new Date().toISOString()});return}
+  const m=e.target.closest('[data-jmenu]');if(m){e.stopPropagation();jmenu(m.dataset.jmenu);return}
+  if(e.target.closest('[data-jarch]')){e.stopPropagation();showArch=!showArch;render(true);return}
+},true);
 const VAPID='BNhaZkz9WsLlWK8IHnQISCxhYn47m2bdRArqho2ULoxqriYq7Xc7mIlguZ85oaAHbJ-9VRncXC4H1fhDg-HvMXc',APP='radar';
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent),STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 let swReg=null;
