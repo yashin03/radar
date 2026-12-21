@@ -247,12 +247,14 @@ const IC={
   fav:'<path d="m12 3.5 2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/>',
   money:'<path d="M9 20V4h5.5a4 4 0 0 1 0 8H6.5M6.5 16H15"/>',
   jobs:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  signals:'<path d="M3 12h4l3-8 4 16 3-8h4"/>',
 };
 const TABS=[
   ['news','Сводка','Что вчера изменилось и на что влияет'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Доход, платежи, что остаётся'],
   ['jobs','Вакансии','Отклики, ответы, собеседования'],
+  ['signals','Сигналы','Какой из сценариев 2046 года сбывается'],
 ];
 const $=id=>document.getElementById(id);
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
@@ -373,7 +375,7 @@ function item(it,k,showFrom){
      +'</div>':'')
    +'</article>';
 }
-const EVERY={news:1440,realty:60,money:43200,growth:1440,jobs:10080};
+const EVERY={news:1440,realty:60,money:43200,growth:1440,jobs:10080,signals:95040};// signals: сверка раз в квартал, «давно» после ~99 дней без сверки
 function health(){
   const S=(DATA&&DATA.sections)||{},now=Date.now(),mskH=(new Date().getUTCHours()+3)%24;
   return TABS.filter(t=>t[0]!=='fav'&&S[t[0]]&&S[t[0]].updatedAt).map(t=>{
@@ -395,14 +397,19 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка обновляется каждый час, утром выходит итог за вчера. Новостройки обновляются каждый час.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
+   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка обновляется каждый час, утром выходит итог за вчера. Новостройки обновляются каждый час. Сигналы сверяются раз в квартал.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
+}
+// «Сигналы» (Егор 21.12): 13 индикаторов сценариев 2046 года, сверка раз в квартал; warn — порог сработал или близко.
+function sigUpd(sec){
+  const n=sec.items.filter(x=>x.warn).length;
+  return 'Сверено '+esc(sec.check.label)+' · сработали или у порога: '+n+' из '+sec.items.length+(sec.next&&sec.next.label?' · следующая сверка '+esc(sec.next.label):'');
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
   const bsw=tab==='news'&&sec&&sec.prev&&sec.prev.brief?'<div class="chips bsw"><button class="chip'+(briefPrev?'':' on')+'" data-bday="0">'+esc(sec.brief.live?'Сегодня':sec.brief.label)+'</button><button class="chip'+(briefPrev?' on':'')+'" data-bday="1">'+esc(sec.prev.brief.label)+'</button></div>':'';
   if(bsw&&briefPrev)sec=sec.prev;
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+(health().some(x=>!x.ok)?'<span class="dot"></span>':'')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
-  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
+  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':tab==='signals'&&sec&&sec.check?sigUpd(sec):sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
   h+=bsw||'';
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
   // Егор 21.12 вечером: плашки-сводку сверху «Денег» убрать (дублируют раздел).
@@ -425,6 +432,7 @@ function render(keep){
     h+='</section>';
     order.forEach((g,i)=>{const its=sec.items.filter(x=>(x.group||'')===g);h+=g?'<h2 id="g'+i+'">'+esc(g)+'<small>'+its.length+'</small></h2>':'<div style="height:24px"></div>';h+=its.map(x=>item(x,tab)).join('')});
     if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
+    if(sec.doc&&/^https:\/\//.test(sec.doc.url||''))h+='<p class="note"><a class="src" href="'+esc(sec.doc.url)+'" target="_blank" rel="noopener noreferrer">'+esc(sec.doc.title||'Документ')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a></p>';
   }
   h+='<div class="foot"></div></main>'+drawer();
   const y=scrollY;
