@@ -190,6 +190,7 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .fin-left span{display:block;font-size:14px;opacity:.85}
 .fin-left b{display:block;font:700 34px/1.15 var(--disp);letter-spacing:-.02em;margin:4px 0}
 .fin-left small{display:block;font-size:13.5px;opacity:.85;line-height:1.4}
+.bsw{margin-top:14px}.chip.on{background:var(--acc);color:#fff}
 .lvl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;font-size:14px;color:var(--ink2)}
 .lvl-b{display:inline-flex;gap:3px}.lvl-b i{width:16px;height:8px;border-radius:3px;background:var(--soft)}
 .lvl.l1 .on,.lvl.l2 .on{background:#34c759}.lvl.l3 .on{background:#f5a623}.lvl.l4 .on{background:#f2711c}.lvl.l5 .on{background:#d0103a}
@@ -221,7 +222,6 @@ const IC={
   jobs:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
 };
 const TABS=[
-  ['fav','Избранное','Сохранённое вами'],
   ['news','Сводка','Что вчера изменилось и на что влияет'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Доход, платежи, что остаётся'],
@@ -267,9 +267,9 @@ function body(t){
   return esc(t).replace(/\n/g,'<br>');
 }
 const IMP=/влияет|главное|вывод|оценка|урок/i;
-let FAV={};try{FAV=JSON.parse(LS('radar-fav')||'{}')}catch(e){}
+let FAV={};// «Избранное» убрано по просьбе Егора 21.12
 let READ={};try{READ=JSON.parse(LS('radar-read')||'{}')}catch(e){}
-let showRead=false;
+let showRead=false,briefPrev=false;
 const isRead=fk=>!!(READ[fk]&&!READ[fk].off);
 const fkey=(k,it)=>k+'|'+it.title;
 const fmtK=v=>v>=1e6?(v/1e6).toFixed(2).replace('.',',')+' млн ₽/м²':Math.round(v/1000).toLocaleString('ru-RU')+' тыс. ₽/м²';
@@ -307,7 +307,6 @@ function item(it,k,showFrom){
   const long=rest.length>2;
   const blk=(b,x)=>'<div class="blk'+(/влияет|главное|вывод|урок/i.test(b.h)?' imp':'')+(x?' xb':'')+'"><b>'+esc(b.h)+'</b><div>'+body(b.t)+'</div></div>';
   return '<article class="card'+(it.warn?' warn':'')+(long?' long':'')+'">'
-   +'<button class="fav'+(on?' on':'')+'" data-fav="'+esc(fk)+'" aria-label="'+(on?'Убрать из избранного':'В избранное')+'">'+svg(IC.fav)+'</button>'
    +(showFrom?'<div class="from">'+esc((TABS.find(t=>t[0]===k)||['',''])[1])+(it.group?' · '+esc(it.group):'')+'</div>':'')+(tags?'<div class="tags">'+tags+'</div>':'')
    +'<h3>'+esc(it.title)+'</h3>'+(it.meta?'<div class="meta">'+esc(it.meta)+'</div>':'')+lvl(it)
    +(it.text?'<p>'+body(it.text)+'</p>':'')+track(it.track)
@@ -339,12 +338,15 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка выходит каждое утро за вчерашний день. Новостройки обновляются каждый час.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
+   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка обновляется каждый час, утром выходит итог за вчера. Новостройки обновляются каждый час.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
+  const bsw=tab==='news'&&sec&&sec.prev&&sec.prev.brief?'<div class="chips bsw"><button class="chip'+(briefPrev?'':' on')+'" data-bday="0">'+esc(sec.brief.live?'Сегодня':sec.brief.label)+'</button><button class="chip'+(briefPrev?' on':'')+'" data-bday="1">'+esc(sec.prev.brief.label)+'</button></div>':'';
+  if(bsw&&briefPrev)sec=sec.prev;
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+(health().some(x=>!x.ok)?'<span class="dot"></span>':'')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
-  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec&&sec.brief?'За '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК':sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
+  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
+  h+=bsw||'';
   if(sec&&sec.summary)h+='<p class="lead">'+esc(sec.summary)+'</p>';
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
   if(tab==='jobs'&&sec){h+=jobsView(sec)}
@@ -381,6 +383,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#rl')){load();return}
   const j=e.target.closest('[data-j]');if(j){const el=$(j.dataset.j);if(el)el.scrollIntoView({behavior:'smooth'});return}
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
+  const bd=e.target.closest('[data-bday]');if(bd){briefPrev=bd.dataset.bday==='1';render(true);return}
   if(e.target.closest('[data-showread]')){showRead=!showRead;render(true);return}
   const rd=e.target.closest('[data-read]');if(rd){const fk=rd.dataset.read;
     if(isRead(fk))READ[fk]={...READ[fk],off:true,at:new Date().toISOString()};else{const it=((DATA.sections||{}).news||{items:[]}).items.find(x=>fkey('news',x)===fk);READ[fk]={at:new Date().toISOString(),title:it?it.title:fk.slice(5),meta:it?it.meta||'':''}}
