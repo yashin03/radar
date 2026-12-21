@@ -488,7 +488,7 @@ function finView(f){
      +g.rows.map(r=>'<div class="fin-r"><div class="fin-n">'+esc(r.name)+((r.cur||r.note)?'<small>'+esc([r.cur,r.note].filter(Boolean).join(' · '))+'</small>':'')+'</div><div class="fin-v'+(r.rub==null?' q':'')+'">'+(r.rub==null?'уточнить':rub(r.rub))+'</div></div>').join('')
      +(g.rows.length>1?'<div class="fin-r t"><div class="fin-n">Итого</div><div class="fin-v">'+rub(g.total)+'</div></div>':'')+'</div>';
   }
-  h+='<div class="fin-left"><span>Остаётся в месяц</span><b>'+rub(f.left)+'</b>'+((f.unknown||[]).length?'<small>Без учёта: '+esc(f.unknown.join(', '))+'. Пришлите суммы, и я пересчитаю.</small>':'')+'</div>';
+  h+='<div class="fin-left"><span>'+esc(f.leftLabel||'Остаётся в месяц')+'</span><b>'+rub(f.left)+'</b>'+((f.open||[]).length?'<small>Ещё не задано: '+esc(f.open.join(', '))+'.</small>':'')+((f.unknown||[]).length?'<small>Без учёта: '+esc(f.unknown.join(', '))+'. Пришлите суммы, и я пересчитаю.</small>':'')+'</div>';
   if(f.rates)h+='<p class="note">'+esc(f.rates)+'.</p>';
   return h;
 }
