@@ -225,7 +225,6 @@ const TABS=[
   ['news','Сводка','Что вчера изменилось и на что влияет'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Доход, платежи, что остаётся'],
-  ['growth','Рост','Урок дня и программа'],
   ['jobs','Вакансии','Отклики, ответы, собеседования'],
 ];
 const $=id=>document.getElementById(id);
@@ -340,7 +339,7 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка выходит каждое утро за вчерашний день. Новостройки обновляются каждый час, «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
+   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка выходит каждое утро за вчерашний день. Новостройки обновляются каждый час.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
