@@ -204,6 +204,25 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .trn-a{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--ink2);margin:8px 0}
 .trn-st{font-size:14px;color:var(--mute);margin:6px 0 10px}.trn-sc{font-size:15px;margin-top:6px}.trn-sc b{color:var(--acc)}
 .trn-past{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:15px}
+.rv{background:var(--card);border-radius:22px;padding:18px 16px 14px;margin:20px 0 4px;box-shadow:var(--shadow)}
+.rv-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.rv-h{font:700 20px/1.2 var(--disp)}.rv-s{font-size:13px;color:var(--mute);margin-top:2px}
+.rv-seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px}
+.rv-seg button{border:0;background:none;padding:6px 10px;border-radius:9px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer}
+.rv-seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rv-sum{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mute);margin:0 0 10px}.rv-sum b{color:var(--ink)}
+.rv-sum .dn b{color:#1f9d55}.rv-sum .up b{color:#d0103a}
+.rv-r{display:grid;grid-template-columns:minmax(0,40%) 1fr 54px;align-items:center;gap:8px;width:100%;border:0;background:none;padding:6px 0;border-top:1px solid var(--line);cursor:pointer;text-align:left;color:inherit}
+.rv-r:active{background:var(--soft)}
+.rv-n{font-size:14px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis}.rv-n small{display:block;font-size:11.5px;font-weight:400;color:var(--mute)}
+.rv-b{position:relative;height:16px}
+.rv-axis{position:absolute;left:50%;top:-6px;bottom:-6px;width:1px;background:var(--line)}
+.rv-bar{position:absolute;top:2px;height:12px;border-radius:4px;transition:width .4s}
+.rv-bar.dn{background:linear-gradient(270deg,#34c759,#1f9d55)}.rv-bar.up{background:linear-gradient(90deg,#ff5a6e,#d0103a)}
+.rv-v{font-size:13.5px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.rv-v.dn{color:#1f9d55}.rv-v.up{color:#d0103a}.rv-v.eq{color:var(--mute)}
+.rv-lnk{border:0;background:none;padding:0;font:inherit;color:var(--ink2);cursor:pointer}.rv-none b{color:var(--ink2);font-weight:600}
+.rv-none{font-size:13px;line-height:1.5;color:var(--mute);border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.rv-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:10px}.rv-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.rv-leg i.dn{background:#34c759}.rv-leg i.up{background:#d0103a}
 </style>
 </head>
 <body>
@@ -269,7 +288,7 @@ function body(t){
 const IMP=/влияет|главное|вывод|оценка|урок/i;
 let FAV={};// «Избранное» убрано по просьбе Егора 21.12
 let READ={};try{READ=JSON.parse(LS('radar-read')||'{}')}catch(e){}
-let showRead=false,briefPrev=false;
+let showRead=false,briefPrev=false,rvPer=LS('radar-rvper')||'w';
 const isRead=fk=>!!(READ[fk]&&!READ[fk].off);
 const fkey=(k,it)=>k+'|'+it.title;
 const fmtK=v=>v>=1e6?(v/1e6).toFixed(2).replace('.',',')+' млн ₽/м²':Math.round(v/1000).toLocaleString('ru-RU')+' тыс. ₽/м²';
@@ -298,6 +317,36 @@ function lvl(it){
   const v=+it.level;if(!v)return '';const p=+it.prev||0;
   const tr=!p?'':v>p?'<span class="lvl-tr up">↑ выше, чем в прошлой сводке</span>':v<p?'<span class="lvl-tr dn">↓ ниже, чем в прошлой сводке</span>':'<span class="lvl-tr">без изменений</span>';
   return '<div class="lvl l'+v+'"><span class="lvl-b">'+[1,2,3,4,5].map(i=>'<i'+(i<=v?' class="on"':'')+'></i>').join('')+'</span><span class="lvl-t">Накал: '+esc(it.levelNote||LVL[v])+'</span>'+tr+'</div>';
+}
+// Общий график по всем ЖК (Егор 21.12): где цена за м² растёт, где падает. Зелёный = дешевеет, красный = дорожает.
+function rvChart(sec){
+  const lastBefore=(pts,lim)=>{for(let i=pts.length-1;i>=0;i--)if(pts[i].d<=lim)return pts[i];return null};
+  const rows=[],none=[];
+  for(const it of sec.items||[]){
+    if(!it.track)continue;
+    const pts=(it.track.pts||[]).filter(p=>p&&p.d&&+p.v>0).sort((a,b)=>a.d.localeCompare(b.d));
+    if(pts.length<2){none.push({t:it.title,v:pts.length?pts[0].v:0});continue}
+    const L=pts[pts.length-1];let B;
+    if(rvPer==='d')B=pts[pts.length-2];
+    else if(rvPer==='w'){const lim=new Date(new Date(L.d)-7*864e5).toISOString().slice(0,10);B=lastBefore(pts,lim)||pts[0]}
+    else B=pts[0];
+    rows.push({t:it.title,ch:(L.v/B.v-1)*100,v:L.v,from:B.d});
+  }
+  if(!rows.length)return '';
+  rows.sort((a,b)=>a.ch-b.ch);
+  const mx=Math.max(1,...rows.map(r=>Math.abs(r.ch)));
+  const eq=r=>Math.abs(r.ch)<0.05,up=rows.filter(r=>!eq(r)&&r.ch>0).length,dn=rows.filter(r=>!eq(r)&&r.ch<0).length;
+  const f=v=>(v>=1e6?(v/1e6).toFixed(2).replace('.',',')+' млн':Math.round(v/1000)+' тыс.');
+  const pc=c=>(Math.abs(c)<0.05?'0':(c>0?'+':'−')+Math.abs(c).toFixed(1).replace('.',','))+'%';
+  const per=[['d','День'],['w','Неделя'],['a','Всё время']];
+  let h='<div class="rv"><div class="rv-top"><div><div class="rv-h">Все ваши объекты</div><div class="rv-s">Средняя цена за м², '+({d:'к прошлому замеру',w:'за неделю',a:'с начала наблюдений'})[rvPer]+'</div></div><div class="rv-seg">'+per.map(([k,l])=>'<button data-rvper="'+k+'" class="'+(rvPer===k?'on':'')+'">'+l+'</button>').join('')+'</div></div>'
+   +'<div class="rv-sum"><span class="dn">Дешевеют: <b>'+dn+'</b></span><span class="up">Дорожают: <b>'+up+'</b></span><span>Без изменений: <b>'+(rows.length-up-dn)+'</b></span></div>';
+  const flat=rows.filter(eq);
+  h+=rows.filter(r=>!eq(r)).map(r=>{const w=Math.max(Math.abs(r.ch)/mx*50,eq(r)?0:1.5),cl=eq(r)?'eq':r.ch<0?'dn':'up';
+    return '<button class="rv-r" data-goto="'+esc(r.t)+'"><span class="rv-n">'+esc(r.t)+'<small>'+f(r.v)+' ₽/м²</small></span><span class="rv-b"><i class="rv-axis"></i><i class="rv-bar '+cl+'" style="'+(r.ch<0?'right:50%':'left:50%')+';width:'+w.toFixed(1)+'%"></i></span><span class="rv-v '+cl+'">'+pc(r.ch)+'</span></button>'}).join('');
+  if(flat.length)h+='<div class="rv-none"><b>Без изменений:</b> '+flat.sort((a,b)=>a.t.localeCompare(b.t,'ru')).map(x=>'<button class="rv-lnk" data-goto="'+esc(x.t)+'">'+esc(x.t)+'</button>').join(', ')+'</div>';
+  if(none.length)h+='<div class="rv-none">Пока без динамики: '+none.map(x=>esc(x.t)).join(', ')+'</div>';
+  return h+'<div class="rv-leg"><span><i class="dn"></i>цена падает</span><span><i class="up"></i>цена растёт</span><span>нажмите на объект, чтобы открыть его карточку</span></div></div>';
 }
 function item(it,k,showFrom){
   const fk=fkey(k||tab,it),on=!!FAV[fk];
@@ -349,6 +398,7 @@ function render(keep){
   h+=bsw||'';
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
+  if(tab==='realty'&&sec)h+=rvChart(sec);
   if(tab==='jobs'&&sec){h+=jobsView(sec)}
   else if(tab==='money'&&sec&&sec.fin){h+=finView(sec.fin)}
   else if(tab==='fav'){
@@ -383,6 +433,8 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#rl')){load();return}
   const j=e.target.closest('[data-j]');if(j){const el=$(j.dataset.j);if(el)el.scrollIntoView({behavior:'smooth'});return}
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
+  const rp=e.target.closest('[data-rvper]');if(rp){rvPer=rp.dataset.rvper;LS('radar-rvper',rvPer);render(true);return}
+  const gt=e.target.closest('[data-goto]');if(gt){const c=[...document.querySelectorAll('.card h3')].find(x=>x.textContent===gt.dataset.goto);if(c){const y=c.closest('.card').getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'smooth'})}return}
   const bd=e.target.closest('[data-bday]');if(bd){briefPrev=bd.dataset.bday==='1';render(true);return}
   if(e.target.closest('[data-showread]')){showRead=!showRead;render(true);return}
   const rd=e.target.closest('[data-read]');if(rd){const fk=rd.dataset.read;
