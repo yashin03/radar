@@ -186,6 +186,14 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .fin-v{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fin-v.q{color:var(--warn);font-weight:600;font-size:14px}
 .fin-r.t .fin-n,.fin-r.t .fin-v{font-weight:700}
+.fin-r[data-fe]{cursor:pointer}.fin-r[data-fe]:active{opacity:.6}
+.fin-add{display:block;width:100%;border:0;background:none;color:var(--acc);font:600 15px var(--font);padding:12px 0;text-align:left;cursor:pointer;border-top:1px solid var(--line)}
+.fin-sync{font-size:13px;color:var(--mute);margin:-4px 0 14px}.fin-sync.w{color:var(--warn)}
+.pm-box label{display:block;font-size:13px;color:var(--mute);margin:2px 0 4px}
+.pm-box .fe-in{font:17px var(--font)}
+.fe-row{display:flex;gap:8px}.fe-row>*{flex:1}
+.fe-seg{display:flex;gap:6px;margin:0 0 10px}.fe-seg button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 0;font:600 15px var(--font);cursor:pointer}.fe-seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.del{background:none;color:#c0392b;border:1px solid var(--line)}
 .fin-left{background:var(--acc);color:#fff;border-radius:22px;padding:20px;margin:22px 0 14px}
 .fin-left span{display:block;font-size:14px;opacity:.85}
 .fin-left b{display:block;font:700 34px/1.15 var(--disp);letter-spacing:-.02em;margin:4px 0}
@@ -278,7 +286,7 @@ async function load(){
   busy=false;
   if(!enc)return lock('Нет связи и нет сохранённых данных.',1);
   try{DATA=await decrypt(enc,pass)}catch(e){LS('radar-key',null);return lock('Пароль не подошёл.',1)}
-  DATA.offline=offline;render(!!r);syncRead();syncJobs();
+  DATA.offline=offline;render(!!r);syncRead();syncJobs();syncMoney();
 }
 function body(t){
   const lines=String(t||'').split('\n');
@@ -397,6 +405,7 @@ function render(keep){
   h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
   h+=bsw||'';
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
+  if(tab==='money'&&sec&&sec.fin&&sec.fin.raw)sec={...sec,stats:finStats(sec.fin)};
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
   if(tab==='realty'&&sec)h+=rvChart(sec);
   if(tab==='jobs'&&sec){h+=jobsView(sec)}
@@ -608,7 +617,92 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-jarch]')){e.stopPropagation();showArch=!showArch;render(true);return}
 },true);
 
+// Егор 21.12: «Деньги» редактируются прямо в приложении. Правки: localStorage radar-money {u, raw}
+// → ветка sync yashin03/dela, файл radar-money.enc.json (шифр паролем Радара) → `node radar.mjs money-sync` у Claude.
+const FG=[['income','Доход'],['fixed','Ежемесячные платежи'],['subs','Подписки и серверы'],['save','Откладываю']];
+let FINL=null;try{FINL=JSON.parse(LS('radar-money')||'null')}catch(e){}
+function finRaw(f){const srv={u:f.u||'',raw:f.raw};return FINL&&FINL.raw&&(!srv.raw||(FINL.u||'')>(srv.u||''))?FINL.raw:srv.raw}
+function finCalc(raw){
+  const R=raw.rates||{},rub=x=>x.rub!=null?x.rub:(x.amt==null?null:x.amt*(R[x.cur]||0)/(x.per||1));
+  const groups=FG.map(([k,n])=>{const rows=(raw[k]||[]).map((x,i)=>{const r=rub(x);return{i,name:x.name,rub:r==null?null:Math.round(r),cur:x.cur?String((+x.amt).toFixed(2)).replace('.',',')+(x.cur==='EUR'?' €':' $')+(x.per===12?' в год':' в месяц'):(x.per===12&&x.rubY!=null?'':''),note:x.note||''}});return{k,name:n,rows,total:rows.reduce((a,r)=>a+(r.rub||0),0)}});
+  const T=k=>groups.find(g=>g.k===k).total,left=T('income')-T('fixed')-T('subs')-T('save');
+  const unknown=groups.filter(g=>g.k==='fixed'||g.k==='subs').flatMap(g=>g.rows.filter(r=>r.rub==null).map(r=>r.name));
+  return{groups,left,unknown,rates:R.date?'Валюта по курсу '+(R.src||'ЦБ')+' на '+R.date+': $ '+String(R.USD).replace('.',',')+' ₽, € '+String(R.EUR).replace('.',',')+' ₽':''};
+}
+const rubF=v=>Math.round(v).toLocaleString('ru-RU').replace(/\u00a0/g,' ')+' ₽';
+function finStats(f){const c=finCalc(finRaw(f)),T=k=>c.groups.find(g=>g.k===k).total;return[{label:'Зарплата',value:rubF(T('income'))},{label:'Платежи',value:rubF(T('fixed'))},{label:'Подписки и серверы',value:rubF(T('subs')),note:c.unknown.length?'без неизвестных сумм: '+c.unknown.length:''},{label:'Откладываю',value:rubF(T('save'))},{label:'Остаётся на жизнь',value:rubF(c.left)}]}
 function finView(f){
+  if(!f.raw)return finViewOld(f);
+  const c=finCalc(finRaw(f));let h='</section>';
+  const st=LS('radar-money-st')||'',tok=LS('dela-gh'),mine=FINL&&(FINL.u||'')>(f.u||'');
+  h+='<p class="fin-sync'+(mine&&(!tok||st.startsWith('err'))?' w':'')+'">Нажмите на строку, чтобы изменить сумму или удалить. '+(mine?(!tok?'Правки сохранены только на этом телефоне: чтобы они доходили до Claude, включите в меню «Передавать отметки Claude».':st.startsWith('ok')?'Правки переданы Claude в '+esc(rhm(st.slice(3)))+'.':st.startsWith('err')?'Правки пока не переданы: '+esc(st.slice(4))+'. Повторю при следующем открытии.':'Правки передаются Claude…'):'')+'</p>';
+  for(const g of c.groups){
+    h+='<h2>'+esc(g.name)+'<small>'+rubF(g.total)+'</small></h2><div class="fin">'
+     +g.rows.map(r=>'<div class="fin-r" data-fe="'+g.k+'|'+r.i+'"><div class="fin-n">'+esc(r.name)+((r.cur||r.note)?'<small>'+esc([r.cur,r.note].filter(Boolean).join(' · '))+'</small>':'')+'</div><div class="fin-v'+(r.rub==null?' q':'')+'">'+(r.rub==null?'указать':rubF(r.rub))+'</div></div>').join('')
+     +(g.rows.length>1?'<div class="fin-r t"><div class="fin-n">Итого</div><div class="fin-v">'+rubF(g.total)+'</div></div>':'')
+     +'<button class="fin-add" data-fa="'+g.k+'">+ Добавить</button></div>';
+  }
+  h+='<div class="fin-left"><span>Остаётся на жизнь</span><b>'+rubF(c.left)+'</b>'+(c.unknown.length?'<small>Без учёта: '+esc(c.unknown.join(', '))+'. Нажмите на строку и укажите сумму.</small>':'')+'</div>';
+  if(c.rates)h+='<p class="note">'+esc(c.rates)+'.</p>';
+  return h;
+}
+let FE=null;
+function fedit(k,i){
+  const raw=finRaw(DATA.sections.money.fin),x=i==null?{name:'',rub:null}:raw[k][i];if(!x)return;
+  FE={k,i,cur:x.cur||'RUB',per:x.per===12?12:1};
+  const amt=x.cur?x.amt:(x.rub!=null?(x.per===12?x.rub*12:x.rub):'');
+  const seg=(n,opts,v)=>'<div class="fe-seg" data-seg="'+n+'">'+opts.map(([val,l])=>'<button type="button" data-v="'+val+'"'+(String(v)===String(val)?' class="on"':'')+'>'+l+'</button>').join('')+'</div>';
+  modal('<h3>'+(i==null?'Добавить':'Изменить')+'</h3>'
+   +'<label>Название</label><input class="fe-in" id="fe-n" value="'+esc(x.name)+'" placeholder="Например, спортзал">'
+   +'<label>Сумма</label><input class="fe-in" id="fe-a" inputmode="decimal" value="'+esc(amt===''||amt==null?'':String(amt).replace('.',','))+'" placeholder="0">'
+   +seg('cur',[['RUB','₽'],['USD','$'],['EUR','€']],FE.cur)
+   +seg('per',[[1,'в месяц'],[12,'в год']],FE.per)
+   +'<label>Заметка</label><input class="fe-in" id="fe-t" value="'+esc(x.note||'')+'" placeholder="необязательно">'
+   +'<button class="btn" data-fsave>Сохранить</button>'+(i==null?'':'<button class="btn del" data-fdel>Удалить</button>')+'<button class="btn ghost" data-pmclose>Отмена</button>',false);
+}
+function fsave(del){
+  const f=DATA.sections.money.fin,raw=JSON.parse(JSON.stringify(finRaw(f))),{k,i}=FE;
+  if(del){raw[k].splice(i,1)}else{
+    const name=$('fe-n').value.trim(),a=$('fe-a').value.replace(/\s/g,'').replace(',','.'),v=a===''?null:+a,note=$('fe-t').value.trim();
+    if(!name){$('fe-n').focus();return}
+    if(v!=null&&!(v>=0)){$('fe-a').focus();return}
+    const old=i==null?{}:raw[k][i],x={name};
+    if(FE.cur==='RUB'){x.rub=v==null?null:Math.round(FE.per===12?v/12:v)}else{x.cur=FE.cur;x.amt=v}
+    if(FE.per===12)x.per=12;if(note)x.note=note;
+    for(const kk of Object.keys(old))if(!(kk in x)&&!['rub','cur','amt','per','note','name'].includes(kk))x[kk]=old[kk];
+    if(i==null)raw[k].push(x);else raw[k][i]=x;
+  }
+  FINL={u:new Date().toISOString(),raw};LS('radar-money',JSON.stringify(FINL));LS('radar-money-st',null);
+  const pm=document.getElementById('pm');if(pm)pm.hidden=true;render(true);syncMoney();
+}
+const GHM='https://api.github.com/repos/yashin03/dela/contents/radar-money.enc.json';
+let mSyncing=false,mAgain=false;
+async function syncMoney(){
+  const tok=LS('dela-gh'),pass=LS('radar-key'),f=DATA&&DATA.sections&&DATA.sections.money&&DATA.sections.money.fin;if(!tok||!pass||!f||!f.raw)return;
+  if(mSyncing){mAgain=true;return}mSyncing=true;
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  try{for(let n=0;n<3;n++){
+    const r=await fetch(GHM+'?ref=sync&t='+Date.now(),{headers:H,cache:'no-store'});
+    let sha=null,remote=null;
+    if(r.ok){const j=await r.json();sha=j.sha;remote=await decrypt(JSON.parse(atob(j.content.replace(/\s/g,''))),pass)}else if(r.status!==404){LS('radar-money-st','err код '+r.status);break}
+    // Правка с другого устройства новее нашей и новее сайта — берём её.
+    if(remote&&remote.raw&&(remote.u||'')>(FINL&&FINL.u||'')&&(remote.u||'')>(f.u||'')){FINL=remote;LS('radar-money',JSON.stringify(FINL));if(tab==='money')render(true);LS('radar-money-st','ok '+new Date().toISOString());break}
+    if(!FINL||(FINL.u||'')<=(f.u||'')){break}
+    if(remote&&remote.u===FINL.u){LS('radar-money-st','ok '+new Date().toISOString());break}
+    const w=await fetch(GHM,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Деньги',branch:'sync',content:btoa(JSON.stringify(await encryptJ(FINL,pass))),...(sha?{sha}:{})})});
+    if(w.status===409||w.status===422)continue;
+    LS('radar-money-st',w.ok?'ok '+new Date().toISOString():'err код '+w.status);break;
+  }}catch(e){LS('radar-money-st','err '+(e.message||'нет сети'))}
+  mSyncing=false;if(tab==='money')render(true);if(mAgain){mAgain=false;syncMoney()}
+}
+document.addEventListener('click',e=>{
+  const fe=e.target.closest('[data-fe]');if(fe){e.stopPropagation();const[k,i]=fe.dataset.fe.split('|');fedit(k,+i);return}
+  const fa=e.target.closest('[data-fa]');if(fa){e.stopPropagation();fedit(fa.dataset.fa,null);return}
+  const sg=e.target.closest('.fe-seg button');if(sg&&FE){e.stopPropagation();const n=sg.parentNode.dataset.seg;FE[n]=n==='per'?+sg.dataset.v:sg.dataset.v;sg.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===sg));return}
+  if(e.target.closest('[data-fsave]')){e.stopPropagation();fsave(false);return}
+  if(e.target.closest('[data-fdel]')){e.stopPropagation();fsave(true);return}
+},true);
+function finViewOld(f){
   const rub=v=>Math.round(v).toLocaleString('ru-RU').replace(/\u00a0/g,' ')+' ₽';
   let h='</section>';
   for(const g of f.groups||[]){
@@ -634,9 +728,9 @@ function pushHtml(){
   if(!L[s])return '';
   return '<button class="dr-push'+(s==='on'?' on':'')+'" data-push><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg><span>'+L[s]+(s==='on'?'<small>Показать код ещё раз</small>':'')+'</span></button>';
 }
-function modal(html){
+function modal(html,close){
   let m=document.getElementById('pm');if(!m){m=document.createElement('div');m.id='pm';m.className='pm';document.body.append(m)}
-  m.innerHTML='<div class="pm-box">'+html+'<button class="btn" data-pmclose>Готово</button></div>';m.hidden=false;
+  m.innerHTML='<div class="pm-box">'+html+(close===false?'':'<button class="btn" data-pmclose>'+(close||'Готово')+'</button>')+'</div>';m.hidden=false;
 }
 function showCode(code){
   modal('<h3>Последний шаг</h3><p>Скопируйте код и отправьте его Claude в треде. Это нужно сделать один раз, дальше уведомления будут приходить сами.</p><textarea readonly id="pcode">'+esc(code)+'</textarea><button class="btn ghost" data-copy>Скопировать код</button>');
