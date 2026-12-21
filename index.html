@@ -260,7 +260,7 @@ async function load(){
   busy=false;
   if(!enc)return lock('Нет связи и нет сохранённых данных.',1);
   try{DATA=await decrypt(enc,pass)}catch(e){LS('radar-key',null);return lock('Пароль не подошёл.',1)}
-  DATA.offline=offline;render(!!r);syncRead();syncJobs();syncTrain();
+  DATA.offline=offline;render(!!r);syncRead();syncJobs();
 }
 function body(t){
   const lines=String(t||'').split('\n');
@@ -340,7 +340,7 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка выходит каждое утро за вчерашний день. Новостройки обновляются каждый час, «Рост» и тренажёр раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
+   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка выходит каждое утро за вчерашний день. Новостройки обновляются каждый час, «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
@@ -453,7 +453,7 @@ function jobsView(sec){
   const its=sec.items||[],by=st=>its.filter(x=>jst(x)===st);
   const due=its.filter(x=>jdue(x)),arch=its.filter(x=>['no','skip'].includes(jst(x)));
   const tiles=[['new','Новые'],['applied','Откликнулся'],['replied','Ответили'],['interview','Собеседование']];
-  let h=trainView()+'<div class="stats">'+tiles.map(([st,l])=>'<div class="stat" data-j="j-'+st+'"><span>'+l+'</span><b>'+by(st).length+'</b></div>').join('')+'</div>';
+  let h='<div class="stats">'+tiles.map(([st,l])=>'<div class="stat" data-j="j-'+st+'"><span>'+l+'</span><b>'+by(st).length+'</b></div>').join('')+'</div>';
   if(due.length)h+='<div class="stats" style="grid-template-columns:1fr"><div class="stat hot" data-j="j-due"><span>Пора напомнить о себе</span><b>'+due.length+'</b></div></div>';
   h+='</section>';
   const G=[['due','Пора напомнить',due],['offer','Оффер',by('offer').filter(x=>!jdue(x))],['interview','Собеседование',by('interview').filter(x=>!jdue(x))],['replied','Ответили',by('replied').filter(x=>!jdue(x))],['applied','Откликнулся',by('applied').filter(x=>!jdue(x))],['new','Новые',by('new')]];
