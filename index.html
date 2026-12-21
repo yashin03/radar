@@ -190,6 +190,19 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .fin-left span{display:block;font-size:14px;opacity:.85}
 .fin-left b{display:block;font:700 34px/1.15 var(--disp);letter-spacing:-.02em;margin:4px 0}
 .fin-left small{display:block;font-size:13.5px;opacity:.85;line-height:1.4}
+.lvl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 2px;font-size:14px;color:var(--ink2)}
+.lvl-b{display:inline-flex;gap:3px}.lvl-b i{width:16px;height:8px;border-radius:3px;background:var(--soft)}
+.lvl.l1 .on,.lvl.l2 .on{background:#34c759}.lvl.l3 .on{background:#f5a623}.lvl.l4 .on{background:#f2711c}.lvl.l5 .on{background:#d0103a}
+.lvl-t{font-weight:600}.lvl-tr{font-size:13px;color:var(--mute)}.lvl-tr.up{color:#d0103a}.lvl-tr.dn{color:#127a3a}
+.prep-h{font:700 13px var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--acc);margin:16px 0 6px}
+.prep-q{margin:0 0 10px;font-size:15px;line-height:1.45}.prep-q b{display:block;margin-bottom:2px}.prep-q div{color:var(--ink2)}
+.pm-box ul{margin:0 0 8px;padding-left:20px;color:var(--ink2);font-size:15px}
+.trn{background:var(--card);border-radius:22px;padding:18px 18px 14px;margin:20px 0 4px;box-shadow:var(--shadow)}
+.trn h3{font:700 20px/1.3 var(--disp);margin:6px 0 6px}.trn-hint{font-size:14.5px;color:var(--mute);margin:0 0 10px}
+.trn-in{width:100%;min-height:150px;font:16px/1.45 var(--font);padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical;margin:4px 0 10px}
+.trn-a{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--ink2);margin:8px 0}
+.trn-st{font-size:14px;color:var(--mute);margin:6px 0 10px}.trn-sc{font-size:15px;margin-top:6px}.trn-sc b{color:var(--acc)}
+.trn-past{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:15px}
 </style>
 </head>
 <body>
@@ -209,12 +222,11 @@ const IC={
 };
 const TABS=[
   ['fav','Избранное','Сохранённое вами'],
-  ['news','Новости','Россия и мир, на что влияет'],
+  ['news','Сводка','Что вчера изменилось и на что влияет'],
   ['realty','Новостройки','ЖК Москвы, цены за метр'],
   ['money','Деньги','Доход, платежи, что остаётся'],
   ['growth','Рост','Урок дня и программа'],
   ['jobs','Вакансии','Отклики, ответы, собеседования'],
-  ['startups','Стартапы','Что взлетает и как повторить'],
 ];
 const $=id=>document.getElementById(id);
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){return null}};
@@ -248,7 +260,7 @@ async function load(){
   busy=false;
   if(!enc)return lock('Нет связи и нет сохранённых данных.',1);
   try{DATA=await decrypt(enc,pass)}catch(e){LS('radar-key',null);return lock('Пароль не подошёл.',1)}
-  DATA.offline=offline;render(!!r);syncRead();syncJobs();
+  DATA.offline=offline;render(!!r);syncRead();syncJobs();syncTrain();
 }
 function body(t){
   const lines=String(t||'').split('\n');
@@ -282,6 +294,12 @@ function track(t){
   return '<div class="trk"><div class="trk-top"><span class="trk-v">'+fmtK(L.v)+'</span><span class="trk-d '+cls+'">'+lab+'</span></div>'
     +(t.sale?'<div class="trk-s">'+esc(t.sale)+'</div>':'')+'<div class="trk-l">'+esc(t.lot||'')+(P?' · к '+fdD(P.d):'')+(P&&F!==P&&F.v!==L.v?' · с '+fdD(F.d)+': '+(pc(L.v,F.v)<0?'−':'+')+Math.abs(pc(L.v,F.v)).toFixed(1).replace('.',',')+'%':'')+(t.src?' · '+esc(t.src):'')+'</div>'+(t.cian?'<div class="trk-c">'+esc(t.cian)+'</div>':'')+g+'</div>';
 }
+const LVL=['','спокойно','умеренно','напряжённо','высокий','критично'];
+function lvl(it){
+  const v=+it.level;if(!v)return '';const p=+it.prev||0;
+  const tr=!p?'':v>p?'<span class="lvl-tr up">↑ выше, чем в прошлой сводке</span>':v<p?'<span class="lvl-tr dn">↓ ниже, чем в прошлой сводке</span>':'<span class="lvl-tr">без изменений</span>';
+  return '<div class="lvl l'+v+'"><span class="lvl-b">'+[1,2,3,4,5].map(i=>'<i'+(i<=v?' class="on"':'')+'></i>').join('')+'</span><span class="lvl-t">Накал: '+esc(it.levelNote||LVL[v])+'</span>'+tr+'</div>';
+}
 function item(it,k,showFrom){
   const fk=fkey(k||tab,it),on=!!FAV[fk];
   const tags=(it.tags||[]).map(t=>'<span class="tag'+(/^(!|риск|внимание)/i.test(t)?' w':'')+'">'+esc(t.replace(/^!/,''))+'</span>').join('');
@@ -292,20 +310,20 @@ function item(it,k,showFrom){
   return '<article class="card'+(it.warn?' warn':'')+(long?' long':'')+'">'
    +'<button class="fav'+(on?' on':'')+'" data-fav="'+esc(fk)+'" aria-label="'+(on?'Убрать из избранного':'В избранное')+'">'+svg(IC.fav)+'</button>'
    +(showFrom?'<div class="from">'+esc((TABS.find(t=>t[0]===k)||['',''])[1])+(it.group?' · '+esc(it.group):'')+'</div>':'')+(tags?'<div class="tags">'+tags+'</div>':'')
-   +'<h3>'+esc(it.title)+'</h3>'+(it.meta?'<div class="meta">'+esc(it.meta)+'</div>':'')
+   +'<h3>'+esc(it.title)+'</h3>'+(it.meta?'<div class="meta">'+esc(it.meta)+'</div>':'')+lvl(it)
    +(it.text?'<p>'+body(it.text)+'</p>':'')+track(it.track)
    +rest.map((b,j)=>blk(b,long&&j>0)).join('')+imp.map(b=>blk(b)).join('')
    +(long?'<button class="toggle" data-tg><span class="tg-more">Подробнее</span><span class="tg-less">Свернуть</span></button>':'')
-   +((/^https:\/\//.test(it.link||'')||(k||tab)==='news')?'<div class="rd-row">'+(/^https:\/\//.test(it.link||'')?'<a class="src" href="'+esc(it.link)+'" target="_blank" rel="noopener noreferrer">'+esc(it.src||'Источник')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a>':'')
-     +((k||tab)==='news'&&!showFrom?'<button class="rd-btn" data-read="'+esc(fk)+'">'+(isRead(fk)?'Вернуть':svg('<path d="m5 12.5 4.5 4.5L19 7.5"/>')+'Прочитано')+'</button>':'')+'</div>':'')
+   +(/^https:\/\//.test(it.link||'')?'<div class="rd-row">'+(/^https:\/\//.test(it.link||'')?'<a class="src" href="'+esc(it.link)+'" target="_blank" rel="noopener noreferrer">'+esc(it.src||'Источник')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a>':'')
+     +'</div>':'')
    +'</article>';
 }
-const EVERY={news:60,realty:60,startups:60,money:43200,growth:1440,jobs:10080};
+const EVERY={news:1440,realty:60,money:43200,growth:1440,jobs:10080};
 function health(){
   const S=(DATA&&DATA.sections)||{},now=Date.now(),mskH=(new Date().getUTCHours()+3)%24;
   return TABS.filter(t=>t[0]!=='fav'&&S[t[0]]&&S[t[0]].updatedAt).map(t=>{
     const at=S[t[0]].updatedAt,age=(now-new Date(at))/6e4;let lim=EVERY[t[0]]*1.5+20;
-    if(['realty','startups'].includes(t[0])&&mskH<8)lim=9*60;
+    if(t[0]==='realty'&&mskH<8)lim=9*60;
     return{name:t[1],at,age,ok:age<=lim};
   });
 }
@@ -322,12 +340,12 @@ function drawer(){
   const S=(DATA&&DATA.sections)||{};
   return '<div class="scrim" data-close></div><nav class="drawer" aria-label="Разделы"><div class="dr-head"><img src="icon-180.png" alt=""><div><b>Радар</b><span>Личная лента</span></div></div>'
    +TABS.map(t=>{const s=t[0]==='fav'?(Object.keys(FAV).length?{updated:'Сохранено вами',items:Object.keys(FAV)}:{updated:'Звёздочка на карточке',items:[]}):S[t[0]];return '<button class="dr-item'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'"><span class="dr-ic">'+svg(IC[t[0]])+'</span><span class="dr-txt"><span class="dr-name">'+t[1]+'</span><span class="dr-sub">'+(s?esc(s.updated):'Скоро')+'</span></span>'+(s&&s.items.length?'<span class="dr-n">'+s.items.length+'</span>':'')+'</button>'+(t[0]==='fav'?'<div class="dr-sec">Разделы</div>':'')}).join('')
-   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Новости, новостройки и стартапы обновляются каждый час (ночью только новости), «Деньги» и «Рост» раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
+   +healthFoot()+rSyncHtml()+pushHtml()+'<div class="dr-foot">Время московское. Сводка выходит каждое утро за вчерашний день. Новостройки обновляются каждый час, «Рост» и тренажёр раз в день.'+(DATA&&DATA.offline?'<br>Сейчас нет сети, показаны сохранённые данные'+(DATA.published?' от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})):'')+'.':'')+'</div></nav>';
 }
 function render(keep){
   let sec=(DATA.sections||{})[tab];const T=TABS.find(t=>t[0]===tab);
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+(health().some(x=>!x.ok)?'<span class="dot"></span>':'')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
-  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
+  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec&&sec.brief?'За '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК':sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
   if(sec&&sec.summary)h+='<p class="lead">'+esc(sec.summary)+'</p>';
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
   if(tab==='jobs'&&sec){h+=jobsView(sec)}
@@ -340,13 +358,11 @@ function render(keep){
     const kept=Object.entries(FAV).filter(([fk,f])=>f.sec===tab&&!sec.items.some(x=>fkey(tab,x)===fk)).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>({...f.it,group:'Сохранено вами'}));
     if(kept.length)sec={...sec,items:kept.concat(sec.items),groups:['Сохранено вами'].concat(sec.groups||[])};
     var hidden=0;
-    if(tab==='news'&&!showRead){const all=sec.items;const vis=all.filter(x=>!isRead(fkey('news',x))||FAV[fkey('news',x)]);hidden=all.length-vis.length;sec={...sec,items:vis}}
     const order=(sec.groups||[]).concat(sec.items.map(i=>i.group||'')).filter((g,i,a)=>a.indexOf(g)===i&&sec.items.some(x=>(x.group||'')===g));
     const named=order.filter(Boolean);
     if(named.length>1)h+='<div class="chips">'+order.map((g,i)=>g?'<button class="chip" data-j="g'+i+'">'+esc(g)+'</button>':'').join('')+'</div>';
     h+='</section>';
     order.forEach((g,i)=>{const its=sec.items.filter(x=>(x.group||'')===g);h+=g?'<h2 id="g'+i+'">'+esc(g)+'<small>'+its.length+'</small></h2>':'<div style="height:24px"></div>';h+=its.map(x=>item(x,tab)).join('')});
-    if(tab==='news'&&(hidden||showRead))h+='<button class="rd-more" data-showread>'+(showRead?'Скрыть прочитанные':'Прочитано и скрыто: '+hidden+'. Показать')+'</button>';
     if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
   }
   h+='<div class="foot"></div></main>'+drawer();
@@ -429,6 +445,7 @@ function jcard(it){
   const row=(due?'<div class="jdue">'+esc(due)+'</div>':'')+'<div class="jst"><div class="jst-l">Статус: <b>'+esc(JSTN[st])+'</b>'+(v&&v.at?' с '+jdate(v.at)+ago:'')+(v&&v.ping?' · напоминал '+jdate(v.ping):'')+'</div>'
     +(due?'<button class="jbtn w" data-jmenu="'+esc(k)+'">Напомнить о себе</button>':'')
     +(nx?'<button class="jbtn'+(due?' g':'')+'" data-jst="'+esc(k)+'" data-v="'+nx+'">'+esc(JSTN[nx])+'</button>':'')
+    +(it.prep?'<button class="jbtn g" data-jprep="'+esc(k)+'">Как пройти</button>':'')
     +'<button class="jbtn g" data-jmenu="'+esc(k)+'">Ещё</button></div>';
   return h.replace(/<\/article>$/,row+'</article>');
 }
@@ -436,7 +453,7 @@ function jobsView(sec){
   const its=sec.items||[],by=st=>its.filter(x=>jst(x)===st);
   const due=its.filter(x=>jdue(x)),arch=its.filter(x=>['no','skip'].includes(jst(x)));
   const tiles=[['new','Новые'],['applied','Откликнулся'],['replied','Ответили'],['interview','Собеседование']];
-  let h='<div class="stats">'+tiles.map(([st,l])=>'<div class="stat" data-j="j-'+st+'"><span>'+l+'</span><b>'+by(st).length+'</b></div>').join('')+'</div>';
+  let h=trainView()+'<div class="stats">'+tiles.map(([st,l])=>'<div class="stat" data-j="j-'+st+'"><span>'+l+'</span><b>'+by(st).length+'</b></div>').join('')+'</div>';
   if(due.length)h+='<div class="stats" style="grid-template-columns:1fr"><div class="stat hot" data-j="j-due"><span>Пора напомнить о себе</span><b>'+due.length+'</b></div></div>';
   h+='</section>';
   const G=[['due','Пора напомнить',due],['offer','Оффер',by('offer').filter(x=>!jdue(x))],['interview','Собеседование',by('interview').filter(x=>!jdue(x))],['replied','Ответили',by('replied').filter(x=>!jdue(x))],['applied','Откликнулся',by('applied').filter(x=>!jdue(x))],['new','Новые',by('new')]];
@@ -453,6 +470,59 @@ function jmenu(k){
   const it=((DATA.sections||{}).jobs||{items:[]}).items.find(x=>jkey(x)===k);if(!it)return;const st=jst(it);
   modal('<h3>'+esc(it.title)+'</h3><p>Выберите статус.</p><div class="pm-opt">'+JST.map(([s,l])=>'<button class="jbtn g'+(s===st?' on':'')+'" data-jst="'+esc(k)+'" data-v="'+s+'">'+esc(l)+'</button>').join('')+'</div>'
    +(['applied','replied','interview'].includes(st)?'<p>Текст, чтобы напомнить о себе:</p><textarea readonly id="pcode" class="jtxt">'+esc(jfollow(it))+'</textarea><button class="btn ghost" data-copy>Скопировать текст</button><button class="btn ghost" data-jping="'+esc(k)+'">Отметить: написал повторно</button>':''));
+}
+// «Как пройти собеседование» (Егор 21.12): поле prep у вакансии {focus, questions:[{q,a}], strong:[], weak:[{gap,say}], ask:[]}.
+function jprep(k){
+  const it=((DATA.sections||{}).jobs||{items:[]}).items.find(x=>jkey(x)===k);if(!it||!it.prep)return;const P=it.prep;
+  const L=a=>'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+  modal('<h3>Как пройти: '+esc(it.title)+'</h3>'+(P.focus?'<p>'+esc(P.focus)+'</p>':'')
+   +(P.questions&&P.questions.length?'<div class="prep-h">О чём спросят</div>'+P.questions.map(x=>'<div class="prep-q"><b>'+esc(x.q)+'</b><div>'+esc(x.a)+'</div></div>').join(''):'')
+   +(P.strong&&P.strong.length?'<div class="prep-h">Ваши сильные примеры</div>'+L(P.strong):'')
+   +(P.weak&&P.weak.length?'<div class="prep-h">Слабые места и что ответить</div>'+P.weak.map(x=>'<div class="prep-q"><b>'+esc(x.gap)+'</b><div>'+esc(x.say)+'</div></div>').join(''):'')
+   +(P.ask&&P.ask.length?'<div class="prep-h">Что спросить у них</div>'+L(P.ask):'')
+   );
+}
+// Тренажёр (Егор 21.12): вопрос дня, ответ текстом, разбор от Claude в течение часа. Ответы уходят тем же ключом, что «Прочитано».
+let TR={};try{TR=JSON.parse(LS('radar-train')||'{}')}catch(e){}
+let tEdit=false,tPast=false;
+function trainView(){
+  const T=(DATA.sections||{}).train;if(!T||!T.q)return '';
+  const q=T.q,mine=TR[q.id],rev=(T.items||[]).find(x=>x.id===q.id&&x.score!=null),key=!!LS('dela-gh');
+  let h='<div class="trn"><div class="kicker">Тренажёр · вопрос дня</div><h3>'+esc(q.text)+'</h3>'+(q.hint?'<p class="trn-hint">'+esc(q.hint)+'</p>':'');
+  if(rev)h+=reviewHtml(rev,true);
+  else if(mine&&mine.a&&!tEdit)h+='<div class="trn-a">'+body(mine.a)+'</div><div class="trn-st">Ответ отправлен '+jdate(mine.at)+'. Разбор появится здесь в течение часа.</div><button class="jbtn g" data-tedit>Изменить ответ</button>';
+  else h+='<textarea id="tans" class="trn-in" placeholder="Ответьте так, как сказали бы на собеседовании: ситуация, ваши действия, результат в цифрах.">'+esc(mine&&mine.a||'')+'</textarea>'
+    +(key?'<button class="jbtn" data-tsend>Отправить на разбор</button>':'<div class="trn-st">Чтобы ответ дошёл до Claude, в меню нажмите «Передавать «Прочитано» Claude» и вставьте ключ.</div>');
+  const past=(T.items||[]).filter(x=>x.score!=null&&x.id!==q.id);
+  if(past.length){h+='<button class="rd-more" data-tpast>'+(tPast?'Скрыть прошлые разборы':'Прошлые разборы: '+past.length)+'</button>';if(tPast)h+=past.map(r=>'<div class="trn-past"><b>'+esc(r.q)+'</b>'+reviewHtml(r)+'</div>').join('')}
+  return h+'</div>';
+}
+function reviewHtml(r,open){
+  return '<div class="trn-r"><div class="trn-sc">Оценка: <b>'+esc(r.score)+' из 10</b></div>'+(open?'<div class="trn-a">'+body(r.a||'')+'</div>':'')
+   +(r.good?'<div class="blk"><b>Что получилось</b><div>'+body(r.good)+'</div></div>':'')
+   +(r.fix?'<div class="blk"><b>Что поправить</b><div>'+body(r.fix)+'</div></div>':'')
+   +(r.model?'<div class="blk imp"><b>Как ответить сильнее</b><div>'+body(r.model)+'</div></div>':'')+'</div>';
+}
+function tsend(){
+  const T=(DATA.sections||{}).train,t=document.getElementById('tans');if(!T||!T.q||!t)return;const a=t.value.trim();if(a.length<20){t.focus();return}
+  const now=new Date().toISOString();TR[T.q.id]={q:T.q.text,a,at:now,u:now};LS('radar-train',JSON.stringify(TR));tEdit=false;render(true);syncTrain();
+}
+const GHT='https://api.github.com/repos/yashin03/dela/contents/radar-train.enc.json';
+let tSyncing=false;
+async function syncTrain(){
+  const tok=LS('dela-gh'),pass=LS('radar-key');if(!tok||!pass||tSyncing)return;tSyncing=true;
+  const H={Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'};
+  try{for(let i=0;i<3;i++){
+    const r=await fetch(GHT+'?ref=sync&t='+Date.now(),{headers:H,cache:'no-store'});
+    let sha=null,remote={};
+    if(r.ok){const j=await r.json();sha=j.sha;remote=await decrypt(JSON.parse(atob(j.content.replace(/\s/g,''))),pass)}else if(r.status!==404)break;
+    for(const[k,v]of Object.entries(remote))if(v&&v.u&&(!TR[k]||(TR[k].u||'')<v.u))TR[k]=v;
+    LS('radar-train',JSON.stringify(TR));
+    if(JSON.stringify(TR)===JSON.stringify(remote))break;
+    const w=await fetch(GHT,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Тренажёр',branch:'sync',content:btoa(JSON.stringify(await encryptJ(TR,pass))),...(sha?{sha}:{})})});
+    if(w.status===409||w.status===422)continue;break;
+  }}catch(e){}
+  tSyncing=false;
 }
 const GHJ='https://api.github.com/repos/yashin03/dela/contents/radar-jobs.enc.json';
 let jSyncing=false,jAgain=false;
@@ -477,6 +547,10 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('[data-jst]');if(a){e.stopPropagation();const pm=document.getElementById('pm');if(pm)pm.hidden=true;const s=a.dataset.v;jset(a.dataset.jst,{st:s,at:new Date().toISOString(),ping:null});return}
   const p=e.target.closest('[data-jping]');if(p){e.stopPropagation();const pm=document.getElementById('pm');if(pm)pm.hidden=true;jset(p.dataset.jping,{ping:new Date().toISOString()});return}
   const m=e.target.closest('[data-jmenu]');if(m){e.stopPropagation();jmenu(m.dataset.jmenu);return}
+  const pr=e.target.closest('[data-jprep]');if(pr){e.stopPropagation();jprep(pr.dataset.jprep);return}
+  if(e.target.closest('[data-tsend]')){e.stopPropagation();tsend();return}
+  if(e.target.closest('[data-tedit]')){e.stopPropagation();tEdit=true;render(true);return}
+  if(e.target.closest('[data-tpast]')){e.stopPropagation();tPast=!tPast;render(true);return}
   if(e.target.closest('[data-jarch]')){e.stopPropagation();showArch=!showArch;render(true);return}
 },true);
 
