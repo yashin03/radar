@@ -405,7 +405,8 @@ function render(keep){
   h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
   h+=bsw||'';
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
-  if(tab==='money'&&sec&&sec.fin&&sec.fin.raw)sec={...sec,stats:finStats(sec.fin)};
+  // Егор 21.12 вечером: плашки-сводку сверху «Денег» убрать (дублируют раздел).
+  if(tab==='money'&&sec)sec={...sec,stats:[]};
   if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
   if(tab==='realty'&&sec)h+=rvChart(sec);
   if(tab==='jobs'&&sec){h+=jobsView(sec)}
