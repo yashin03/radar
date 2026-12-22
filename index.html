@@ -203,6 +203,30 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .lvl-b{display:inline-flex;gap:3px}.lvl-b i{width:16px;height:8px;border-radius:3px;background:var(--soft)}
 .lvl.l1 .on,.lvl.l2 .on{background:#34c759}.lvl.l3 .on{background:#f5a623}.lvl.l4 .on{background:#f2711c}.lvl.l5 .on{background:#d0103a}
 .lvl-t{font-weight:600}.lvl-tr{font-size:13px;color:var(--mute)}.lvl-tr.up{color:#d0103a}.lvl-tr.dn{color:#127a3a}
+.bz{background:var(--card);border-radius:22px;padding:16px 14px 12px;margin:18px 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.bz-h{font:700 19px var(--disp);margin:0 2px 2px}.bz-s{font-size:13.5px;color:var(--mute);margin:0 2px 12px}
+.bz-g{display:block}.bz-hr,.bz-r{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;column-gap:10px}
+.bz-hd{font-size:11.5px;color:var(--mute);padding-bottom:6px}.bz-hd.c{text-align:center}
+.bz-r{width:100%;border:0;background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;padding:10px 0;border-top:1px solid var(--line)}
+.bz-n{font-weight:600;font-size:15.5px;line-height:1.25;min-width:0}.bz-n small{display:block;font-weight:500;font-size:12.5px;color:var(--mute);margin-top:2px}
+.bz-hs{display:flex;gap:4px;justify-content:flex-end}
+.bz-c{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font:700 11.5px var(--font);color:#fff;background:var(--soft)}
+.bz-c.x{background:var(--soft);color:var(--mute)}
+.bz-now{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font:800 21px var(--disp);color:#fff;position:relative}
+.bz-now i{position:absolute;right:-3px;top:-5px;font:700 13px var(--font);font-style:normal;background:var(--card);border-radius:99px;width:18px;height:18px;display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.v1{background:#34c759}.v2{background:#8bc34a}.v3{background:#f5a623}.v4{background:#f2711c}.v5{background:#d0103a}
+.bz-now i.up{color:#d0103a}.bz-now i.dn{color:#127a3a}
+.bz-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin:12px 2px 0}.bz-leg span{display:inline-flex;align-items:center;gap:5px}.bz-leg b{width:10px;height:10px;border-radius:3px;display:inline-block}
+.bz-m{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.bz-mt{background:var(--card);border-radius:18px;padding:14px;border:0;text-align:left;font:inherit;color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.bz-mt span{display:block;font-size:13px;color:var(--mute)}.bz-mt b{display:block;font:700 22px var(--disp);margin:4px 0 2px}
+.bz-mt em{font-style:normal;font-size:12.5px;color:var(--mute)}
+.bz-mh{font:700 13px var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin:22px 2px 10px}
+.bd-lv{display:flex;align-items:center;gap:12px;margin:4px 0 14px}.bd-lv .bz-now{flex:none}
+.bd-lv div{font-size:15px;color:var(--ink2)}.bd-lv b{display:block;color:var(--ink);font-size:16px}
+.bd-why{background:var(--accsoft);border-radius:16px;padding:12px 14px;margin:0 0 14px}.bd-why b{display:block;color:var(--acc-ink);margin-bottom:4px}
+.bd-hist{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.bd-hist div{text-align:center;font-size:11.5px;color:var(--mute)}.bd-hist .bz-c{width:30px;height:30px;font-size:13px;margin:0 auto 3px}
+.pm-box .blk{margin:0 0 12px}.pm-box .blk b{display:block;margin-bottom:4px}
 .prep-h{font:700 13px var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--acc);margin:16px 0 6px}
 .prep-q{margin:0 0 10px;font-size:15px;line-height:1.45}.prep-q b{display:block;margin-bottom:2px}.prep-q div{color:var(--ink2)}
 .pm-box ul{margin:0 0 8px;padding-left:20px;color:var(--ink2);font-size:15px}
@@ -414,9 +438,10 @@ function render(keep){
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
   // Егор 21.12 вечером: плашки-сводку сверху «Денег» убрать (дублируют раздел).
   if(tab==='money'&&sec)sec={...sec,stats:[]};
-  if(sec&&sec.stats&&sec.stats.length)h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
+  if(sec&&sec.stats&&sec.stats.length&&!(tab==='news'&&sec.brief))h+='<div class="stats">'+sec.stats.map(s=>'<div class="stat"><span>'+esc(s.label)+'</span><b>'+esc(s.value)+'</b>'+(s.note?'<span>'+esc(s.note)+'</span>':'')+'</div>').join('')+'</div>';
   if(tab==='realty'&&sec)h+=rvChart(sec);
-  if(tab==='jobs'&&sec){h+=jobsView(sec)}
+  if(tab==='news'&&sec&&sec.brief){h+=briefView(sec)}
+  else if(tab==='jobs'&&sec){h+=jobsView(sec)}
   else if(tab==='money'&&sec&&sec.fin){h+=finView(sec.fin)}
   else if(tab==='fav'){
     const S=DATA.sections||{},arr=Object.entries(FAV).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>{const cur=(S[f.sec]&&S[f.sec].items||[]).find(x=>fkey(f.sec,x)===fk);return{k:f.sec,it:cur||f.it}});
@@ -453,6 +478,7 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
   const rp=e.target.closest('[data-rvper]');if(rp){rvPer=rp.dataset.rvper;LS('radar-rvper',rvPer);render(true);return}
   const gt=e.target.closest('[data-goto]');if(gt){const c=[...document.querySelectorAll('.card h3')].find(x=>x.textContent===gt.dataset.goto);if(c){const y=c.closest('.card').getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'smooth'})}return}
+  const bzr=e.target.closest('[data-bz]');if(bzr){briefDetail(+bzr.dataset.bz);return}
   const bd=e.target.closest('[data-bday]');if(bd){briefPrev=bd.dataset.bday==='1';render(true);return}
   if(e.target.closest('[data-showread]')){showRead=!showRead;render(true);return}
   const rd=e.target.closest('[data-read]');if(rd){const fk=rd.dataset.read;
@@ -520,6 +546,57 @@ function jcard(it){
     +(it.prep?'<button class="jbtn g" data-jprep="'+esc(k)+'">Как пройти</button>':'')
     +'<button class="jbtn g" data-jmenu="'+esc(k)+'">Ещё</button></div>';
   return h.replace(/<\/article>$/,row+'</article>');
+}
+
+// Сводка-график (Егор 22.12): первым экраном накал по направлениям 1–5 с историей по дням; нажатие открывает «почему такой уровень» и подробности.
+const LVLW=['','спокойно','умеренно','напряжённо','высокий','критично'];
+let BZ=[];
+function bzHist(){const n=(DATA.sections||{}).news;return(n&&n.hist)||{}}
+function briefView(sec){
+  const H=bzHist(),day=sec.brief.date;
+  const days=Object.keys(H).filter(d=>d<day).sort().slice(-5);
+  const lv=sec.items.filter(x=>+x.level),mon=sec.items.filter(x=>!+x.level);
+  BZ=sec.items;
+  const dd=d=>new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric'})+'.'+d.slice(5,7);
+  let h='</section>';
+  if(lv.length){
+    h+='<div class="bz"><div class="bz-h">Накал обстановки</div><div class="bz-s">Оценка от 1 до 5 по каждому направлению. Нажмите на строку, чтобы увидеть, почему такой уровень</div><div class="bz-g">'
+     +'<div class="bz-hr"><div class="bz-hd">Направление</div><div class="bz-hd c">'+(days.length?days.map(d=>'<span style="display:inline-block;width:22px;margin-left:4px;text-align:center">'+dd(d).split('.')[0]+'</span>').join(''):'')+'</div><div class="bz-hd c">'+(sec.brief.live?'Сейчас':dd(day).split('.')[0])+'</div></div>';
+    for(const it of lv){
+      const v=+it.level,p=+it.prev||0,ar=!p||p===v?'':v>p?'<i class="up">↑</i>':'<i class="dn">↓</i>';
+      h+='<button class="bz-r" data-bz="'+sec.items.indexOf(it)+'"><div class="bz-n">'+esc(it.title)+'<small>'+esc(it.levelNote||LVLW[v])+'</small></div>'
+       +'<div class="bz-hs">'+days.map(d=>{const x=+((H[d]||{})[it.title])||0;return '<span class="bz-c '+(x?'v'+x:'x')+'">'+(x||'·')+'</span>'}).join('')+'</div>'
+       +'<div><span class="bz-now v'+v+'">'+v+ar+'</span></div></button>';
+    }
+    h+='</div><div class="bz-leg">'+[1,2,3,4,5].map(i=>'<span><b class="v'+i+'"></b>'+i+' '+LVLW[i]+'</span>').join('')+'</div></div>';
+  }
+  if(mon.length){
+    const S=sec.stats||[],f=re=>S.filter(s=>re.test(s.label));
+    h+='<div class="bz-mh">Деньги</div><div class="bz-m">';
+    for(const it of mon){
+      const st=/курс/i.test(it.title)?f(/доллар|евро|юан/i):/ставк/i.test(it.title)?f(/ставк|инфляц/i):[];
+      h+='<button class="bz-mt" data-bz="'+sec.items.indexOf(it)+'"><span>'+esc(it.title)+'</span>'
+       +(st.length?st.map(s=>'<b>'+esc(s.value)+'</b><em>'+esc(s.label)+(s.note?', '+esc(s.note):'')+'</em>').join(''):'<em>'+esc(String(it.text||'').split('. ')[0])+'</em>')+'</button>';
+    }
+    h+='</div>';
+  }
+  if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
+  return h;
+}
+function briefDetail(i){
+  const it=BZ[i];if(!it)return;
+  const v=+it.level,p=+it.prev||0,H=bzHist();
+  let h='<h3>'+esc(it.title)+'</h3>';
+  if(v){
+    h+='<div class="bd-lv"><span class="bz-now v'+v+'">'+v+'</span><div><b>Накал '+v+' из 5: '+esc(it.levelNote||LVLW[v])+'</b>'+(!p?'первая оценка':p===v?'как в прошлой сводке':(v>p?'выше':'ниже')+', чем в прошлой сводке ('+p+')')+'</div></div>';
+    h+='<div class="bd-why"><b>Почему такой уровень</b>'+body(it.why||it.text||'')+'</div>';
+    const ds=Object.keys(H).sort().slice(-7).filter(d=>(H[d]||{})[it.title]);
+    if(ds.length>1)h+='<div class="bd-hist">'+ds.map(d=>{const x=+H[d][it.title];return '<div><span class="bz-c v'+x+'">'+x+'</span>'+new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','')+'</div>'}).join('')+'</div>';
+    if(it.why&&it.text)h+='<p>'+body(it.text)+'</p>';
+  }else if(it.text)h+='<p>'+body(it.text)+'</p>';
+  h+=(it.blocks||[]).map(b=>'<div class="blk'+(IMP.test(b.h)?' imp':'')+'"><b>'+esc(b.h)+'</b><div>'+body(b.t)+'</div></div>').join('');
+  modal(h,'Закрыть');
+  const b=document.querySelector('#pm .pm-box');if(b)b.scrollTop=0;
 }
 function jobsView(sec){
   const its=sec.items||[],by=st=>its.filter(x=>jst(x)===st);
