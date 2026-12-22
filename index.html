@@ -231,6 +231,13 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .lf-v{font:700 17px var(--disp);padding:6px 10px;border-radius:11px;white-space:nowrap;background:var(--soft);color:var(--ink)}
 .lf-v.good{background:#e3f6e9;color:#127a3a}.lf-v.bad{background:#fdeae3;color:#b4441b}.lf-v.mix{background:#fdf3dc;color:#8a5a00}
 @media(prefers-color-scheme:dark){.lf-v.good{background:#17331f;color:#6fdc8c}.lf-v.bad{background:#3a2216;color:#f59e6b}.lf-v.mix{background:#352a10;color:#f5c45a}}
+.cm .bz-hr,.cm .bz-r{grid-template-columns:minmax(0,1fr) auto 44px}
+.cm-cs{display:flex;gap:4px;justify-content:flex-end}.cm-c{width:38px;height:30px;border-radius:9px;display:grid;place-items:center;font:700 12.5px var(--font);color:#fff}.cm-c.x{background:var(--soft);color:var(--mute)}
+.cm-hd{display:flex;gap:4px;justify-content:flex-end}.cm-hd span{width:38px;text-align:center;font-size:10.5px;color:var(--mute);line-height:1.15}
+.cm .me .bz-n{color:var(--acc)}
+.cd-g{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.cd-g>b{display:flex;justify-content:space-between;gap:10px;font:700 16.5px var(--disp)}.cd-g>b span{font-size:14px}
+.sg-gh{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:14px 2px 2px}
+.sg .bz-r{grid-template-columns:minmax(0,1fr) 44px}
 .lf-it{border-top:1px solid var(--line);padding:10px 0}.lf-it:first-of-type{border-top:0}
 .lf-it b{display:block;font-size:15px}.lf-it .v{font:700 17px var(--disp);margin:2px 0}.lf-it small{display:block;font-size:12.5px;color:var(--mute)}
 .lf-it small a{color:var(--acc)}
@@ -458,6 +465,7 @@ function render(keep){
   if(tab==='realty'&&sec)h+=rvChart(sec);
   if(tab==='news'&&sec&&sec.brief){h+=briefView(sec)}
   else if(tab==='jobs'&&sec){h+=jobsView(sec)}
+  else if(tab==='signals'&&sec&&sec.items&&sec.items.length){h+=sigView(sec)}
   else if(tab==='money'&&sec&&sec.fin){h+=finView(sec.fin)}
   else if(tab==='fav'){
     const S=DATA.sections||{},arr=Object.entries(FAV).sort((a,b)=>b[1].at.localeCompare(a[1].at)).map(([fk,f])=>{const cur=(S[f.sec]&&S[f.sec].items||[]).find(x=>fkey(f.sec,x)===fk);return{k:f.sec,it:cur||f.it}});
@@ -494,6 +502,8 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
   const rp=e.target.closest('[data-rvper]');if(rp){rvPer=rp.dataset.rvper;LS('radar-rvper',rvPer);render(true);return}
   const gt=e.target.closest('[data-goto]');if(gt){const c=[...document.querySelectorAll('.card h3')].find(x=>x.textContent===gt.dataset.goto);if(c){const y=c.closest('.card').getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'smooth'})}return}
+  const cmr=e.target.closest('[data-cm]');if(cmr){cmDetail(+cmr.dataset.cm);return}
+  const sgr=e.target.closest('[data-sg]');if(sgr){sigDetail(+sgr.dataset.sg);return}
   const lfr=e.target.closest('[data-lf]');if(lfr){lifeDetail(+lfr.dataset.lf);return}
   const bzr=e.target.closest('[data-bz]');if(bzr){briefDetail(+bzr.dataset.bz);return}
   const bd=e.target.closest('[data-bday]');if(bd){briefPrev=bd.dataset.bday==='1';render(true);return}
@@ -597,6 +607,7 @@ function briefView(sec){
     }
     h+='</div>';
   }
+  h+=cmView();
   h+=lifeView();
   if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
   return h;
@@ -616,6 +627,69 @@ function lifeDetail(i){
   h+=(g.items||[]).map(x=>'<div class="lf-it"><b>'+esc(x.n)+'</b><div class="v">'+esc(x.v)+'</div><small>'+esc(x.p||'')+(x.p?' · ':'')+(/^https:\/\//.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.src||'источник')+'</a>':esc(x.src||''))+'</small></div>').join('');
   if(g.gap)h+='<div class="bd-gap"><b>Где оценки расходятся</b>'+body(g.gap)+'</div>';
   if(L.basis)h+='<p class="note" style="font-size:13px">'+esc(L.basis)+'</p>';
+  modal(h,'Закрыть');
+  const b=document.querySelector('#pm .pm-box');if(b)b.scrollTop=0;
+}
+// Сравнение стран (Егор 22.12): общая оценка — место в ИЧР ООН, клетки — ключевые показатели; нажатие открывает все данные страны.
+const CMT={inf:[2.5,3.5,5,8],un:[4,5.5,7.5,9.5],le:[-83,-81,-79,-75],hom:[1,2,4,6]};
+function cmLv(k,x){const t=CMT[k];if(x==null||!t)return 'x';const v=t[0]<0?-x:x;for(let i=0;i<4;i++)if(v<=t[i])return 'v'+(i+1);return 'v5'}
+function cmNum(x){return (+x).toFixed(1).replace('.',',')}
+function cmView(){
+  const L=((DATA.sections||{}).news||{}).life;if(!L||!L.countries)return '';
+  const cols=L.cmpCols||[],rl=r=>r<=10?'v1':r<=20?'v2':r<=35?'v3':r<=60?'v4':'v5';
+  let h='<div class="bz cm"><div class="bz-h">Уровень жизни: сравнение стран</div><div class="bz-s">Справа общая оценка — место в рейтинге ООН из 193 стран. Нажмите на страну, чтобы увидеть все данные</div>'
+   +'<div class="bz-hr"><div class="bz-hd">Страна</div><div class="cm-hd">'+cols.map(c=>'<span>'+esc(c[1])+'<br>'+esc(c[2])+'</span>').join('')+'</div><div class="bz-hd c">Место</div></div>';
+  L.countries.forEach((c,i)=>{
+    h+='<button class="bz-r'+(c.self?' me':'')+'" data-cm="'+i+'"><div class="bz-n">'+esc(c.name)+'</div><div class="cm-cs">'+cols.map(k=>{const x=(c.vals||{})[k[0]];return '<span class="cm-c '+cmLv(k[0],x)+'">'+(x==null?'·':cmNum(x))+'</span>'}).join('')+'</div><div><span class="bz-now '+rl(+c.hdi)+'" style="font-size:18px">'+(+c.hdi)+'</span></div></button>';
+  });
+  h+='<div class="bz-leg"><span><b class="v1"></b>лучше</span><span><b class="v3"></b>средне</span><span><b class="v5"></b>хуже</span></div>';
+  if(L.cmpNote)h+='<p class="note" style="font-size:12.5px;margin:10px 2px 0">'+esc(L.cmpNote)+'</p>';
+  return h+'</div>';
+}
+function lfItems(g){
+  let h='';
+  if(g.mean)h+='<div class="bd-why"><b>Что это значит</b>'+body(g.mean)+'</div>';
+  h+=(g.items||[]).map(x=>'<div class="lf-it"><b>'+esc(x.n)+'</b><div class="v">'+esc(x.v)+'</div><small>'+esc(x.p||'')+(x.p?' · ':'')+(/^https:\/\//.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.src||'источник')+'</a>':esc(x.src||''))+'</small></div>').join('');
+  if(g.gap)h+='<div class="bd-gap"><b>Где оценки расходятся</b>'+body(g.gap)+'</div>';
+  return h;
+}
+function cmDetail(i){
+  const L=((DATA.sections||{}).news||{}).life,c=L&&L.countries[i];if(!c)return;
+  const gs=c.self?(L.groups||[]):(c.groups||[]),rl=r=>r<=10?'v1':r<=20?'v2':r<=35?'v3':r<=60?'v4':'v5';
+  let h='<h3>'+esc(c.name)+'</h3><div class="bd-lv"><span class="bz-now '+rl(+c.hdi)+'">'+(+c.hdi)+'</span><div><b>'+(+c.hdi)+' место из 193 в рейтинге ООН</b>Индекс человеческого развития, данные 2025</div></div>';
+  h+=gs.map(g=>'<div class="cd-g"><b>'+esc(g.title)+'<span class="lf-v '+esc(g.tone||'na')+'">'+esc(g.head||'')+'</span></b>'+lfItems(g)+'</div>').join('');
+  if(L.cmpNote)h+='<p class="note" style="font-size:13px">'+esc(L.cmpNote)+'</p>';
+  modal(h,'Закрыть');
+  const b=document.querySelector('#pm .pm-box');if(b)b.scrollTop=0;
+}
+// «Сигналы» табличкой (Егор 22.12): уровень из статуса (первый тег), нажатие открывает порог, вывод и источник.
+const SGW=['','нет сигнала','у порога','сработал частично','сработал'],SGC=['','v1','v3','v4','v5'];
+let SG=[];
+function sgLv(it){const t=String((it.tags||[])[0]||'').replace(/^!/,'');return /частично/.test(t)?3:/сработал/.test(t)?4:/порог/.test(t)?2:1}
+function sgNow(it){const m=String(it.meta||'').replace(/^Сейчас:\s*/,'').split(' · ')[0];return m}
+function sigView(sec){
+  SG=sec.items||[];
+  const order=(sec.groups||[]).concat(SG.map(x=>x.group||'')).filter((g,i,a)=>a.indexOf(g)===i&&SG.some(x=>(x.group||'')===g));
+  let h='</section><div class="bz sg"><div class="bz-h">Сигналы сценариев 2046 года</div><div class="bz-s">Уровень от 1 до 4. Нажмите на сигнал, чтобы увидеть порог, текущее значение и вывод</div>';
+  for(const g of order){
+    h+='<div class="sg-gh">'+esc(g||'Прочее')+'</div>';
+    for(const it of SG.filter(x=>(x.group||'')===g)){const v=sgLv(it);
+      h+='<button class="bz-r" data-sg="'+SG.indexOf(it)+'"><div class="bz-n">'+esc(it.title)+'<small>'+esc(SGW[v])+' · '+esc(sgNow(it))+'</small></div><div><span class="bz-now '+SGC[v]+'">'+v+'</span></div></button>';
+    }
+  }
+  h+='<div class="bz-leg">'+[1,2,3,4].map(i=>'<span><b class="'+SGC[i]+'"></b>'+i+' '+SGW[i]+'</span>').join('')+'</div></div>';
+  if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
+  if(sec.doc&&/^https:\/\//.test(sec.doc.url||''))h+='<p class="note"><a class="src" href="'+esc(sec.doc.url)+'" target="_blank" rel="noopener noreferrer">'+esc(sec.doc.title||'Документ')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a></p>';
+  return h;
+}
+function sigDetail(i){
+  const it=SG[i];if(!it)return;const v=sgLv(it),bl=it.blocks||[],th=bl.find(b=>/порог/i.test(b.h)),cn=bl.find(b=>/вывод/i.test(b.h));
+  let h='<h3>'+esc(it.title)+'</h3><div class="bd-lv"><span class="bz-now '+SGC[v]+'">'+v+'</span><div><b>Уровень '+v+' из 4: '+esc(SGW[v])+'</b>'+esc(it.meta||'')+'</div></div>';
+  h+='<div class="bd-why"><b>Почему такой уровень</b>'+body((cn&&cn.t)||it.text||'')+'</div>';
+  if(th)h+='<div class="blk imp"><b>Порог: когда уровень поднимется</b><div>'+body(th.t||'')+'</div></div>';
+  if(it.text)h+='<p>'+body(it.text)+'</p>';
+  h+=bl.filter(b=>b!==th&&b!==cn).map(b=>'<div class="blk"><b>'+esc(b.h)+'</b><div>'+body(b.t||'')+'</div></div>').join('');
+  if(/^https:\/\//.test(it.link||''))h+='<p><a class="src" href="'+esc(it.link)+'" target="_blank" rel="noopener noreferrer">'+esc(it.src||'Источник')+svg('<path d="M7 17 17 7M9 7h8v8"/>')+'</a></p>';
   modal(h,'Закрыть');
   const b=document.querySelector('#pm .pm-box');if(b)b.scrollTop=0;
 }
