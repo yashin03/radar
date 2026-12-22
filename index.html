@@ -560,7 +560,7 @@ function briefView(sec){
   const dd=d=>new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric'})+'.'+d.slice(5,7);
   let h='</section>';
   if(lv.length){
-    h+='<div class="bz"><div class="bz-h">Накал обстановки</div><div class="bz-s">Оценка от 1 до 5 по каждому направлению. Нажмите на строку, чтобы увидеть, почему такой уровень</div><div class="bz-g">'
+    h+='<div class="bz"><div class="bz-h">Накал обстановки</div><div class="bz-s">От 1 до 5. Нажмите на направление, чтобы узнать причину</div><div class="bz-g">'
      +'<div class="bz-hr"><div class="bz-hd">Направление</div><div class="bz-hd c">'+(days.length?days.map(d=>'<span style="display:inline-block;width:22px;margin-left:4px;text-align:center">'+dd(d).split('.')[0]+'</span>').join(''):'')+'</div><div class="bz-hd c">'+(sec.brief.live?'Сейчас':dd(day).split('.')[0])+'</div></div>';
     for(const it of lv){
       const v=+it.level,p=+it.prev||0,ar=!p||p===v?'':v>p?'<i class="up">↑</i>':'<i class="dn">↓</i>';
