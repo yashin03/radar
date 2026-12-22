@@ -227,6 +227,14 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .bd-why{background:var(--accsoft);border-radius:16px;padding:12px 14px;margin:0 0 14px}.bd-why b{display:block;color:var(--acc-ink);margin-bottom:4px}
 .bd-hist{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.bd-hist div{text-align:center;font-size:11.5px;color:var(--mute)}.bd-hist .bz-c{width:30px;height:30px;font-size:13px;margin:0 auto 3px}
 .pm-box .blk{margin:0 0 12px}.pm-box .blk b{display:block;margin-bottom:4px}
+.lf .bz-r{grid-template-columns:minmax(0,1fr) auto}
+.lf-v{font:700 17px var(--disp);padding:6px 10px;border-radius:11px;white-space:nowrap;background:var(--soft);color:var(--ink)}
+.lf-v.good{background:#e3f6e9;color:#127a3a}.lf-v.bad{background:#fdeae3;color:#b4441b}.lf-v.mix{background:#fdf3dc;color:#8a5a00}
+@media(prefers-color-scheme:dark){.lf-v.good{background:#17331f;color:#6fdc8c}.lf-v.bad{background:#3a2216;color:#f59e6b}.lf-v.mix{background:#352a10;color:#f5c45a}}
+.lf-it{border-top:1px solid var(--line);padding:10px 0}.lf-it:first-of-type{border-top:0}
+.lf-it b{display:block;font-size:15px}.lf-it .v{font:700 17px var(--disp);margin:2px 0}.lf-it small{display:block;font-size:12.5px;color:var(--mute)}
+.lf-it small a{color:var(--acc)}
+.bd-gap{background:var(--warnsoft);border-radius:16px;padding:12px 14px;margin:10px 0 14px}.bd-gap b{display:block;color:var(--warn);margin-bottom:4px}
 .prep-h{font:700 13px var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--acc);margin:16px 0 6px}
 .prep-q{margin:0 0 10px;font-size:15px;line-height:1.45}.prep-q b{display:block;margin-bottom:2px}.prep-q div{color:var(--ink2)}
 .pm-box ul{margin:0 0 8px;padding-left:20px;color:var(--ink2);font-size:15px}
@@ -441,7 +449,7 @@ function render(keep){
   const bsw=tab==='news'&&sec&&sec.prev&&sec.prev.brief?'<div class="chips bsw"><button class="chip'+(briefPrev?'':' on')+'" data-bday="0">'+esc(sec.brief.live?'Сегодня':sec.brief.label)+'</button><button class="chip'+(briefPrev?' on':'')+'" data-bday="1">'+esc(sec.prev.brief.label)+'</button></div>':'';
   if(bsw&&briefPrev)sec=sec.prev;
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+(health().some(x=>!x.ok)?'<span class="dot"></span>':'')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
-  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':tab==='signals'&&sec&&sec.check?sigUpd(sec):sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>'+keyAlert();
+  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(tab==='news'&&sec&&sec.brief?(sec.brief.live?'Что происходит сегодня и на что влияет':'Что изменилось за день и на что влияет'):T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':tab==='signals'&&sec&&sec.check?sigUpd(sec):sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>'+keyAlert();
   h+=bsw||'';
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
   // Егор 21.12 вечером: плашки-сводку сверху «Денег» убрать (дублируют раздел).
@@ -486,6 +494,7 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-tg]');if(g){g.closest('.card').classList.toggle('open');return}
   const rp=e.target.closest('[data-rvper]');if(rp){rvPer=rp.dataset.rvper;LS('radar-rvper',rvPer);render(true);return}
   const gt=e.target.closest('[data-goto]');if(gt){const c=[...document.querySelectorAll('.card h3')].find(x=>x.textContent===gt.dataset.goto);if(c){const y=c.closest('.card').getBoundingClientRect().top+scrollY-70;scrollTo({top:y,behavior:'smooth'})}return}
+  const lfr=e.target.closest('[data-lf]');if(lfr){lifeDetail(+lfr.dataset.lf);return}
   const bzr=e.target.closest('[data-bz]');if(bzr){briefDetail(+bzr.dataset.bz);return}
   const bd=e.target.closest('[data-bday]');if(bd){briefPrev=bd.dataset.bday==='1';render(true);return}
   if(e.target.closest('[data-showread]')){showRead=!showRead;render(true);return}
@@ -588,8 +597,27 @@ function briefView(sec){
     }
     h+='</div>';
   }
+  h+=lifeView();
   if(sec.note)h+='<p class="note">'+esc(sec.note)+'</p>';
   return h;
+}
+
+// «Уровень жизни в России» (Егор 22.12): data/life.json, обновляется раз в неделю; строки — направления, по нажатию цифры с периодом и источником.
+function lifeView(){
+  const L=((DATA.sections||{}).news||{}).life;if(!L||!L.groups)return '';
+  return '<div class="bz lf"><div class="bz-h">Уровень жизни в России</div><div class="bz-s">Обновляется раз в неделю, последнее '+esc(L.label||'')+(L.next?', следующее '+esc(L.next):'')+'. Нажмите, чтобы увидеть цифры и источники</div>'
+   +L.groups.map((g,i)=>'<button class="bz-r" data-lf="'+i+'"><div class="bz-n">'+esc(g.title)+'<small>'+esc(g.headNote||'')+'</small></div><span class="lf-v '+esc(g.tone||'na')+'">'+esc(g.head||'')+'</span></button>').join('')
+   +'</div>';
+}
+function lifeDetail(i){
+  const L=((DATA.sections||{}).news||{}).life,g=L&&L.groups[i];if(!g)return;
+  let h='<h3>'+esc(g.title)+'</h3>';
+  if(g.mean)h+='<div class="bd-why"><b>Что это значит</b>'+body(g.mean)+'</div>';
+  h+=(g.items||[]).map(x=>'<div class="lf-it"><b>'+esc(x.n)+'</b><div class="v">'+esc(x.v)+'</div><small>'+esc(x.p||'')+(x.p?' · ':'')+(/^https:\/\//.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.src||'источник')+'</a>':esc(x.src||''))+'</small></div>').join('');
+  if(g.gap)h+='<div class="bd-gap"><b>Где оценки расходятся</b>'+body(g.gap)+'</div>';
+  if(L.basis)h+='<p class="note" style="font-size:13px">'+esc(L.basis)+'</p>';
+  modal(h,'Закрыть');
+  const b=document.querySelector('#pm .pm-box');if(b)b.scrollTop=0;
 }
 function briefDetail(i){
   const it=BZ[i];if(!it)return;
