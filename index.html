@@ -255,6 +255,7 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .rv-lnk{border:0;background:none;padding:0;font:inherit;color:var(--ink2);cursor:pointer}.rv-none b{color:var(--ink2);font-weight:600}
 .rv-none{font-size:13px;line-height:1.5;color:var(--mute);border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
 .rv-leg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:10px}.rv-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.rv-leg i.dn{background:#34c759}.rv-leg i.up{background:#d0103a}
+.alert{margin-top:14px;background:#fde8e6;color:inherit;border-radius:16px;padding:12px 14px;font-size:15px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -400,6 +401,13 @@ function item(it,k,showFrom){
    +'</article>';
 }
 const EVERY={news:1440,realty:60,money:43200,growth:1440,jobs:10080,signals:95040};// signals: сверка раз в квартал, «давно» после ~99 дней без сверки
+// Ключ GitHub (22.12.2026): если он истёк или отозван, «Прочитано», вакансии и правки денег перестают доходить до Claude.
+function keyAlert(){
+  const st=LS('radar-sync-st')||'';
+  if(!LS('dela-gh')&&!LS('radar-gh'))return '';
+  if(!/^err .*(ключ|прав|код 40[134])/.test(st))return '';
+  return '<div class="alert"><b>Ключ GitHub не работает</b> ('+esc(st.slice(4))+'): отметки не доходят до Claude. Скорее всего, у ключа кончился срок. Создайте новый в настройках GitHub и вставьте его в меню, пункт «Передавать «Прочитано» Claude».</div>';
+}
 function health(){
   const S=(DATA&&DATA.sections)||{},now=Date.now(),mskH=(new Date().getUTCHours()+3)%24;
   return TABS.filter(t=>t[0]!=='fav'&&S[t[0]]&&S[t[0]].updatedAt).map(t=>{
@@ -433,7 +441,7 @@ function render(keep){
   const bsw=tab==='news'&&sec&&sec.prev&&sec.prev.brief?'<div class="chips bsw"><button class="chip'+(briefPrev?'':' on')+'" data-bday="0">'+esc(sec.brief.live?'Сегодня':sec.brief.label)+'</button><button class="chip'+(briefPrev?' on':'')+'" data-bday="1">'+esc(sec.prev.brief.label)+'</button></div>':'';
   if(bsw&&briefPrev)sec=sec.prev;
   let h='<header class="bar" id="bar"><div class="wrap"><button class="ib" id="mb" aria-label="Разделы">'+svg('<path d="M4 7h16M4 12h16M4 17h10"/>')+(health().some(x=>!x.ok)?'<span class="dot"></span>':'')+'</button><div class="bar-title">'+T[1]+'</div><button class="ib" id="rl" aria-label="Обновить">'+svg('<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>')+'</button></div></header>';
-  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':tab==='signals'&&sec&&sec.check?sigUpd(sec):sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>';
+  h+='<main class="wrap"><section class="hero"><div class="kicker">'+esc(T[2])+'</div><h1>'+T[1]+'</h1><div class="upd">'+(tab==='fav'?Object.keys(FAV).length+' сохранено':tab==='signals'&&sec&&sec.check?sigUpd(sec):sec&&sec.brief?(sec.brief.live?'Сегодня, '+esc(sec.brief.label)+' · обновляется каждый час, последнее '+esc(sec.updated)+' МСК':'Итог за '+esc(sec.brief.label)+' · собрано '+esc(sec.updated)+' МСК'):sec?'Обновлено '+esc(sec.updated)+' МСК':'Ещё не заполнено')+(DATA.offline?' · нет сети'+(DATA.published?', данные от '+esc(new Date(DATA.published).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):''):'')+'</div>'+keyAlert();
   h+=bsw||'';
   // Егор 21.12: вводные комментарии (summary) под заголовком раздела не показывать ни в одном разделе.
   // Егор 21.12 вечером: плашки-сводку сверху «Денег» убрать (дублируют раздел).
