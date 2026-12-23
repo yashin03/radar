@@ -238,7 +238,6 @@ iframe[id^="nl-"],#nl-badge-frame,[data-netlify-badge]{display:none!important}
 .cd-g{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.cd-g>b{display:flex;justify-content:space-between;gap:10px;font:700 16.5px var(--disp)}.cd-g>b span{font-size:14px}
 .sg-gh{font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:14px 2px 2px}
 .sg .bz-r{grid-template-columns:minmax(0,1fr) 44px}
-.mb .bz-r{grid-template-columns:minmax(0,1fr) 44px}.mb .mb-top{border-top:0;padding-top:0}.mb-t{font-size:14.5px;line-height:1.4;margin:6px 2px 4px}.mb-ev{font-size:13.5px;line-height:1.35;padding:7px 2px;border-top:1px solid var(--line)}
 .lf-it{border-top:1px solid var(--line);padding:10px 0}.lf-it:first-of-type{border-top:0}
 .lf-it b{display:block;font-size:15px}.lf-it .v{font:700 17px var(--disp);margin:2px 0}.lf-it small{display:block;font-size:12.5px;color:var(--mute)}
 .lf-it small a{color:var(--acc)}
@@ -506,7 +505,6 @@ document.addEventListener('click',e=>{
   const cmr=e.target.closest('[data-cm]');if(cmr){cmDetail(+cmr.dataset.cm);return}
   const sgr=e.target.closest('[data-sg]');if(sgr){sigDetail(+sgr.dataset.sg);return}
   const lfr=e.target.closest('[data-lf]');if(lfr){lifeDetail(+lfr.dataset.lf);return}
-  const mbr=e.target.closest('[data-mb]');if(mbr){mobDetail(+mbr.dataset.mb);return}
   const bzr=e.target.closest('[data-bz]');if(bzr){briefDetail(+bzr.dataset.bz);return}
   const bd=e.target.closest('[data-bday]');if(bd){briefPrev=bd.dataset.bday==='1';render(true);return}
   if(e.target.closest('[data-showread]')){showRead=!showRead;render(true);return}
@@ -587,7 +585,7 @@ function briefView(sec){
   const lv=sec.items.filter(x=>+x.level),mon=sec.items.filter(x=>!+x.level);
   BZ=sec.items;
   const dd=d=>new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric'})+'.'+d.slice(5,7);
-  let h='</section>'+mobView();
+  let h='</section>';
   if(lv.length){
     h+='<div class="bz"><div class="bz-h">Накал обстановки</div><div class="bz-s">От 1 до 5. Нажмите на направление, чтобы узнать причину</div><div class="bz-g">'
      +'<div class="bz-hr"><div class="bz-hd">Направление</div><div class="bz-hd c">'+(days.length?days.map(d=>'<span style="display:inline-block;width:22px;margin-left:4px;text-align:center">'+dd(d).split('.')[0]+'</span>').join(''):'')+'</div><div class="bz-hd c">'+(sec.brief.live?'Сейчас':dd(day).split('.')[0])+'</div></div>';
@@ -614,41 +612,6 @@ function briefView(sec){
   return h;
 }
 
-// «Риски мобилизации в России» (Егор 23.12): первым блоком «Сводки». data/mobilization.json (подкладывает publish как news.mob); критерии 1–4, общий уровень 1–5, новые события по критериям пишут ежечасные запуски.
-const MBW=['','нет сигнала','слабый сигнал','заметный сигнал','сработал'],MBC=['','v1','v2','v4','v5'];
-function mobD(){return ((DATA.sections||{}).news||{}).mob}
-function mobView(){
-  const M=mobD();if(!M||!M.crit)return '';
-  const v=+M.level||0,ks=Object.keys(M.hist||{}).sort(),pd=ks.filter(d=>d<(M.updated||'')).pop(),p=pd?+M.hist[pd]:0;
-  const ar=!p||p===v?'':v>p?'<i class="up">↑</i>':'<i class="dn">↓</i>';
-  let h='<div class="bz mb"><button class="bz-r mb-top" data-mb="-1"><div class="bz-n"><span class="bz-h" style="margin:0">Риски мобилизации в России</span><small>'+esc(LVLW[v]||'')+' · обновлено '+esc(new Date((M.updated||'')+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'}))+'. Нажмите, чтобы узнать почему</small></div><div><span class="bz-now v'+v+'">'+v+ar+'</span></div></button>';
-  if(M.text)h+='<p class="mb-t">'+esc(M.text)+'</p>';
-  h+='<div class="sg-gh">Критерии</div>';
-  M.crit.forEach((c,i)=>{const x=+c.v||1;h+='<button class="bz-r" data-mb="'+i+'"><div class="bz-n">'+esc(c.n)+'<small>'+esc(MBW[x])+'</small></div><div><span class="bz-now '+MBC[x]+'" style="width:34px;height:34px;font-size:16px;border-radius:10px">'+x+'</span></div></button>'});
-  const ev=(M.events||[]).slice(0,4);
-  if(ev.length)h+='<div class="sg-gh">Новое по критериям</div>'+ev.map(e=>'<div class="mb-ev">'+esc(e)+'</div>').join('');
-  h+='<div class="bz-leg">'+[1,2,3,4].map(i=>'<span><b class="'+MBC[i]+'"></b>'+i+' '+MBW[i]+'</span>').join('')+'</div></div>';
-  return h;
-}
-function mobDetail(i){
-  const M=mobD();if(!M)return;let h;
-  if(i<0){
-    const v=+M.level||0,H=M.hist||{},ds=Object.keys(H).sort().slice(-10);
-    h='<h3>Риски мобилизации в России</h3><div class="bd-lv"><span class="bz-now v'+v+'">'+v+'</span><div><b>Уровень '+v+' из 5: '+esc(LVLW[v]||'')+'</b>5 означает объявленную мобилизацию</div></div>';
-    h+='<div class="bd-why"><b>Почему такой уровень</b>'+body(M.why||'')+'</div>';
-    if(ds.length>1)h+='<div class="bd-hist">'+ds.map(d=>{const x=+H[d];return '<div><span class="bz-c v'+x+'">'+x+'</span>'+new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short'}).replace('.','')+'</div>'}).join('')+'</div>';
-    if(M.text)h+='<p>'+body(M.text)+'</p>';
-    if((M.events||[]).length)h+='<div class="blk"><b>Все события по критериям</b><div>'+M.events.map(e=>'<p>'+esc(e)+'</p>').join('')+'</div></div>';
-  }else{
-    const c=(M.crit||[])[i];if(!c)return;const x=+c.v||1;
-    h='<h3>'+esc(c.n)+'</h3><div class="bd-lv"><span class="bz-now '+MBC[x]+'">'+x+'</span><div><b>Уровень '+x+' из 4: '+esc(MBW[x])+'</b>критерий риска мобилизации</div></div>';
-    h+='<div class="bd-why"><b>Что сейчас</b>'+body(c.now||'')+'</div>';
-    if(c.up)h+='<div class="blk imp"><b>Когда уровень поднимется</b><div>'+body(c.up)+'</div></div>';
-    if(c.src)h+='<p class="note" style="font-size:13px">Источники: '+esc(c.src)+'</p>';
-  }
-  modal(h,'Закрыть');
-  const b=document.querySelector('#pm .pm-box');if(b)b.scrollTop=0;
-}
 // «Уровень жизни в России» (Егор 22.12): data/life.json, обновляется раз в неделю; строки — направления, по нажатию цифры с периодом и источником.
 function lifeView(){
   const L=((DATA.sections||{}).news||{}).life;if(!L||!L.groups)return '';
